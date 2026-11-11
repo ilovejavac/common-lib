@@ -3,6 +3,7 @@ package com.dev.lib.jpa.entity;
 import com.dev.lib.entity.dsl.DslQuery;
 import com.dev.lib.jpa.entity.delete.CascadeSoftDeleteSupport;
 import com.dev.lib.jpa.entity.query.QueryReadSupport;
+import com.dev.lib.jpa.entity.write.JpaBatchWriteSupport;
 import com.dev.lib.jpa.entity.write.RepositoryWriteContext;
 import com.dev.lib.jpa.entity.write.RepositoryWritePluginChain;
 import com.querydsl.core.types.EntityPath;
@@ -20,9 +21,7 @@ import org.springframework.data.jpa.repository.support.SimpleJpaRepository;
 import org.springframework.data.querydsl.SimpleEntityPathResolver;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -141,7 +140,7 @@ public class BaseRepositoryImpl<T extends JpaEntity> extends SimpleJpaRepository
         return RepositoryWritePluginChain.getInstance()
                 .resolve(context)
                 .map(plugin -> plugin.saveAll(context, entities))
-                .orElseGet(() -> saveAllInBatches(entities));
+                .orElseGet(() -> JpaBatchWriteSupport.saveAll(entityManager, jdbcBatchSize, entities));
     }
 
     @Override
@@ -194,42 +193,6 @@ public class BaseRepositoryImpl<T extends JpaEntity> extends SimpleJpaRepository
                 this,
                 () -> CascadeSoftDeleteSupport.delete(this, context, dslQuery, expressions)
         );
-    }
-
-    private <S extends T> List<S> saveAllInBatches(Iterable<S> entities) {
-
-        Objects.requireNonNull(entities, "entities must not be null");
-        List<S> saved = new ArrayList<>();
-        List<S> managedBatch = new ArrayList<>(jdbcBatchSize);
-
-        for (S entity : entities) {
-            Objects.requireNonNull(entity, "entities must not contain null");
-            S managed;
-            if (entity.isNew()) {
-                entityManager.persist(entity);
-                managed = entity;
-            } else {
-                managed = entityManager.merge(entity);
-            }
-            saved.add(managed);
-            managedBatch.add(managed);
-
-            if (managedBatch.size() == jdbcBatchSize) {
-                flushAndDetach(managedBatch);
-            }
-        }
-
-        if (!managedBatch.isEmpty()) {
-            flushAndDetach(managedBatch);
-        }
-        return saved;
-    }
-
-    private void flushAndDetach(List<? extends T> entities) {
-
-        entityManager.flush();
-        entities.forEach(entityManager::detach);
-        entities.clear();
     }
 
     private static int resolveConfiguredBatchSize(EntityManager entityManager) {

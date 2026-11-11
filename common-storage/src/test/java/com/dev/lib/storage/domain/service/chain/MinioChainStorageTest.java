@@ -4,8 +4,9 @@ import com.dev.lib.storage.config.AppStorageProperties;
 import com.dev.lib.storage.data.SysFile;
 import com.dev.lib.storage.data.SysFileObjectRepository;
 import com.dev.lib.storage.domain.model.StorageType;
-import com.dev.lib.storage.domain.service.StorageServiceNameProvider;
+import com.dev.lib.storage.domain.model.PresignedUpload;
 import io.minio.*;
+import io.minio.http.Method;
 import okhttp3.Headers;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -29,15 +30,14 @@ class MinioChainStorageTest {
         SysFileObjectRepository fileRepository = mock(SysFileObjectRepository.class);
         MinioChainStorage storage = new MinioChainStorage(
                 storageProperties(),
-                fileRepository,
-                new StorageServiceNameProvider("test-service")
+                fileRepository
         );
         ReflectionTestUtils.setField(storage, "minioClient", minioClient);
         SysFile persistedFile = new SysFile();
         persistedFile.setBizId("file-1");
 
         when(minioClient.bucketExists(any(BucketExistsArgs.class))).thenReturn(true);
-        when(fileRepository.findByBucketNameAndObjectKeyForUpdate("test-service", "boms", "hello.txt"))
+        when(fileRepository.findByBucketNameAndObjectKeyForUpdate("boms", "hello.txt"))
                 .thenReturn(Optional.empty());
         when(fileRepository.save(any(SysFile.class))).thenReturn(persistedFile);
 
@@ -58,8 +58,7 @@ class MinioChainStorageTest {
         SysFileObjectRepository fileRepository = mock(SysFileObjectRepository.class);
         MinioChainStorage storage = new MinioChainStorage(
                 storageProperties(),
-                fileRepository,
-                new StorageServiceNameProvider("test-service")
+                fileRepository
         );
         ReflectionTestUtils.setField(storage, "minioClient", minioClient);
 
@@ -74,7 +73,7 @@ class MinioChainStorageTest {
                 "hello.txt",
                 new ByteArrayInputStream("hello word".getBytes(StandardCharsets.UTF_8))
         ));
-        when(fileRepository.findByBucketNameAndObjectKeyForUpdate("test-service", "boms", "hello.txt"))
+        when(fileRepository.findByBucketNameAndObjectKeyForUpdate("boms", "hello.txt"))
                 .thenReturn(Optional.empty());
         when(fileRepository.save(any(SysFile.class))).thenAnswer(invocation -> {
             SysFile file = invocation.getArgument(0);
@@ -98,6 +97,60 @@ class MinioChainStorageTest {
         ArgumentCaptor<SysFile> savedFile = ArgumentCaptor.forClass(SysFile.class);
         verify(fileRepository).save(savedFile.capture());
         assertThat(savedFile.getValue().getSize()).isEqualTo(11L);
+    }
+
+    @Test
+    void presignUploadShouldUsePutAndCarryContentType() throws Exception {
+
+        MinioClient minioClient = mock(MinioClient.class);
+        MinioChainStorage storage = new MinioChainStorage(
+                storageProperties(),
+                mock(SysFileObjectRepository.class)
+        );
+        ReflectionTestUtils.setField(storage, "minioClient", minioClient);
+        when(minioClient.getPresignedObjectUrl(any(GetPresignedObjectUrlArgs.class)))
+                .thenReturn("http://127.0.0.1:9000/boms/hello.txt?signature");
+
+        PresignedUpload upload = storage.presignUpload("boms", "hello.txt", 60, "text/plain");
+
+        assertThat(upload.method()).isEqualTo("PUT");
+        assertThat(upload.headers()).containsEntry("Content-Type", "text/plain");
+
+        ArgumentCaptor<GetPresignedObjectUrlArgs> args = ArgumentCaptor.forClass(GetPresignedObjectUrlArgs.class);
+        verify(minioClient).getPresignedObjectUrl(args.capture());
+        assertThat(args.getValue().method()).isEqualTo(Method.PUT);
+        assertThat(args.getValue().extraHeaders().get("Content-Type")).containsExactly("text/plain");
+    }
+
+    @Test
+    void completeUploadShouldPersistStorageMetadata() throws Exception {
+
+        MinioClient minioClient = mock(MinioClient.class);
+        SysFileObjectRepository fileRepository = mock(SysFileObjectRepository.class);
+        MinioChainStorage storage = new MinioChainStorage(
+                storageProperties(),
+                fileRepository
+        );
+        ReflectionTestUtils.setField(storage, "minioClient", minioClient);
+
+        StatObjectResponse stat = mock(StatObjectResponse.class);
+        when(stat.size()).thenReturn(9L);
+        when(stat.contentType()).thenReturn("text/plain");
+        when(stat.etag()).thenReturn("etag-1");
+        when(minioClient.statObject(any(StatObjectArgs.class))).thenReturn(stat);
+        when(fileRepository.findByBucketNameAndObjectKeyForUpdate("boms", "hello.txt"))
+                .thenReturn(Optional.empty());
+        when(fileRepository.save(any(SysFile.class))).thenAnswer(invocation -> {
+            SysFile file = invocation.getArgument(0);
+            file.setBizId("file-1");
+            return file;
+        });
+
+        SysFile file = storage.completeUpload("boms", "hello.txt");
+
+        assertThat(file.getBizId()).isEqualTo("file-1");
+        assertThat(file.getSize()).isEqualTo(9L);
+        assertThat(file.getContentType()).isEqualTo("text/plain");
     }
 
     private AppStorageProperties storageProperties() {

@@ -55,9 +55,12 @@ public final class QueryReadSupport {
             BooleanExpression... expressions
     ) {
 
-        Predicate predicate = buildPredicate(repository, context, dslQuery, expressions);
+        Predicate businessPredicate = RepositoryPredicateSupport.toPredicate(dslQuery, expressions);
+        Predicate predicate = RepositoryPredicateSupport.buildScopedPredicate(
+                repository.getPathBuilder(), repository.getPath(), repository.getDeletedPath(), context, businessPredicate
+        );
         JPAQuery<T> query = createEntityQuery(repository, predicate, context, dslQuery);
-        Integer limit = applyLoadsBounds(query, dslQuery, expressions);
+        Integer limit = applyLoadsBounds(query, dslQuery, businessPredicate);
         if (limit == null) {
             return query.fetch();
         }
@@ -239,12 +242,12 @@ public final class QueryReadSupport {
     private static <T extends JpaEntity> Integer applyLoadsBounds(
             JPAQuery<?> query,
             DslQuery<T> dslQuery,
-            BooleanExpression[] expressions
+            Predicate businessPredicate
     ) {
 
         Integer requestedLimit = dslQuery == null ? null : dslQuery.getLimit();
         Integer limit;
-        if (hasUsableCondition(dslQuery, expressions)) {
+        if (!RepositoryPredicateSupport.isEmptyPredicate(businessPredicate)) {
             // 有可用过滤条件：显式 limit 按 limit，否则返回全部匹配数据
             limit = requestedLimit;
         } else if (requestedLimit == null) {
@@ -259,16 +262,6 @@ public final class QueryReadSupport {
         }
         applyDirectOffset(query, dslQuery);
         return limit;
-    }
-
-    private static <T extends JpaEntity> boolean hasUsableCondition(
-            DslQuery<T> dslQuery,
-            BooleanExpression[] expressions
-    ) {
-
-        return !RepositoryPredicateSupport.isEmptyPredicate(
-                RepositoryPredicateSupport.toPredicate(dslQuery, expressions)
-        );
     }
 
     private static void applyDirectOffset(JPAQuery<?> query, DslQuery<?> dslQuery) {

@@ -2,6 +2,9 @@ package com.dev.lib.storage.domain.service.chain;
 
 import com.dev.lib.storage.Storage;
 import com.dev.lib.storage.data.SysFile;
+import com.dev.lib.storage.domain.model.ObjectStat;
+import com.dev.lib.storage.domain.model.PresignedDownload;
+import com.dev.lib.storage.domain.model.PresignedUpload;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -63,6 +66,47 @@ public interface ChainStorageService {
      * @return 预签名 URL
      */
     String getPresignedUrl(String bucketName, String objectKey, int expireSeconds);
+
+    /**
+     * 生成客户端直传的预签名上传请求
+     *
+     * @param bucketName    桶名称
+     * @param objectKey     对象键
+     * @param expireSeconds 过期时间（秒）
+     * @param contentType   上传内容类型，可为空
+     * @return 预签名上传请求
+     */
+    PresignedUpload presignUpload(String bucketName, String objectKey, int expireSeconds, String contentType);
+
+    /**
+     * 生成客户端直连下载的预签名请求
+     *
+     * @param bucketName    桶名称
+     * @param objectKey     对象键
+     * @param expireSeconds 过期时间（秒）
+     * @return 预签名下载请求
+     */
+    PresignedDownload presignDownload(String bucketName, String objectKey, int expireSeconds);
+
+    /**
+     * 查询存储端对象元数据
+     *
+     * @param bucketName 桶名称
+     * @param objectKey  对象键
+     * @return 对象元数据
+     * @throws IOException 查询失败
+     */
+    ObjectStat stat(String bucketName, String objectKey) throws IOException;
+
+    /**
+     * 确认客户端直传完成，按存储端真实元数据保存文件记录
+     *
+     * @param bucketName 桶名称
+     * @param objectKey  对象键
+     * @return 保存后的文件记录
+     * @throws IOException 对象不存在或查询失败
+     */
+    SysFile completeUpload(String bucketName, String objectKey) throws IOException;
 
     /**
      * 复制文件

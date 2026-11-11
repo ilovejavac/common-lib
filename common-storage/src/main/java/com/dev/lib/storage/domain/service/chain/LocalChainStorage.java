@@ -4,9 +4,11 @@ import com.dev.lib.storage.config.AppStorageProperties;
 import com.dev.lib.storage.data.SysFile;
 import com.dev.lib.storage.data.SysFileObjectRepository;
 import com.dev.lib.storage.Storage;
-import com.dev.lib.storage.domain.service.StorageServiceNameProvider;
 import com.dev.lib.storage.config.condition.ConditionalOnResolvedStorageType;
 import com.dev.lib.storage.domain.model.StorageType;
+import com.dev.lib.storage.domain.model.ObjectStat;
+import com.dev.lib.storage.domain.model.PresignedDownload;
+import com.dev.lib.storage.domain.model.PresignedUpload;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.context.annotation.Primary;
@@ -20,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 
 /**
  * 本地文件系统链式存储服务实现
@@ -36,10 +39,9 @@ public class LocalChainStorage extends AbstractChainStorage implements ChainStor
 
     public LocalChainStorage(
             AppStorageProperties fileProperties,
-            SysFileObjectRepository fileRepository,
-            StorageServiceNameProvider serviceNameProvider
+            SysFileObjectRepository fileRepository
     ) {
-        super(fileProperties, fileRepository, serviceNameProvider);
+        super(fileProperties, fileRepository);
     }
 
     @Override
@@ -66,7 +68,13 @@ public class LocalChainStorage extends AbstractChainStorage implements ChainStor
         Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
         // 同步数据库记录并返回文件记录
-        return saveFileRecord(bucketName, objectKey, targetPath.toString(), file.getSize());
+        return saveFileRecord(
+                bucketName,
+                objectKey,
+                targetPath.toString(),
+                file.getSize(),
+                file.getContentType()
+        );
     }
 
     @Override
@@ -112,6 +120,39 @@ public class LocalChainStorage extends AbstractChainStorage implements ChainStor
     }
 
     @Override
+    public PresignedUpload presignUpload(
+            String bucketName,
+            String objectKey,
+            int expireSeconds,
+            String contentType
+    ) {
+        throw new UnsupportedOperationException("Local storage does not support direct upload");
+    }
+
+    @Override
+    public PresignedDownload presignDownload(String bucketName, String objectKey, int expireSeconds) {
+        return new PresignedDownload(
+                "GET",
+                getPresignedUrl(bucketName, objectKey, expireSeconds),
+                Instant.now().plusSeconds(expireSeconds)
+        );
+    }
+
+    @Override
+    public ObjectStat stat(String bucketName, String objectKey) throws IOException {
+        Path filePath = resolvePath(bucketName, objectKey);
+        if (!Files.exists(filePath)) {
+            throw new IOException("Local object not found: " + filePath);
+        }
+        return new ObjectStat(Files.size(filePath), Files.probeContentType(filePath), null);
+    }
+
+    @Override
+    protected String storagePath(String bucketName, String objectKey) {
+        return resolvePath(bucketName, objectKey).toString();
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public String copy(String bucketName, String sourceKey, String targetKey) throws IOException {
         Path sourcePath = resolvePath(bucketName, sourceKey);
@@ -121,7 +162,13 @@ public class LocalChainStorage extends AbstractChainStorage implements ChainStor
         Files.copy(sourcePath, targetPath, StandardCopyOption.REPLACE_EXISTING);
 
         // 同步数据库记录并返回 bizId
-        return saveFileRecord(bucketName, targetKey, targetPath.toString(), size).getBizId();
+        return saveFileRecord(
+                bucketName,
+                targetKey,
+                targetPath.toString(),
+                size,
+                Files.probeContentType(sourcePath)
+        ).getBizId();
     }
 
     @Override

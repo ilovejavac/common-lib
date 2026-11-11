@@ -1,5 +1,7 @@
 # Storage Remove VFS Implementation Plan
 
+> Superseded: `serviceName` scoping was removed on 2026-11-10. `sys_storage_file` is now keyed by `bucketName` + `objectKey`; the service-scoped lookup notes below are historical.
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Remove the `common-bash` module and all VFS-related behavior from `common-storage`, while keeping and simplifying the `Storage.bucket(...).object(...).xx()` and `Storage.batch(...)` APIs.

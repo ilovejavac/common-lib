@@ -14,7 +14,7 @@
 
     <groupId>io.github.ilovejavac</groupId>
     <artifactId>common-lib</artifactId>
-    <version>1.8.1</version>
+    <version>1.8.2</version>
     <packaging>pom</packaging>
 
     <name>common-lib</name>
@@ -82,7 +82,7 @@
 
         <!-- Internal coordinates -->
         <lib.groupId>io.github.ilovejavac</lib.groupId>
-        <lib.version>1.8.1</lib.version>
+        <lib.version>1.8.2</lib.version>
 
         <!-- Spring ecosystem -->
         <spring-boot.version>4.1.1</spring-boot.version>
@@ -104,7 +104,7 @@
 
         <!-- Middleware / integration -->
         <datasource-decorator.version>2.0.0</datasource-decorator.version>
-        <dubbo.version>3.3.6</dubbo.version>
+        <dubbo.version>3.3.7</dubbo.version>
         <jwt.version>0.12.6</jwt.version>
         <redisson.version>3.52.0</redisson.version>
         <rocketmq.version>2.3.5</rocketmq.version>

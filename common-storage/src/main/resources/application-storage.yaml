@@ -2,6 +2,7 @@ app:
   storage:
     # Optional when exactly one backend is fully configured.
     # type: local
+    # public-endpoint: https://s3.intra.example.com
     max-size: 999999
     allowed-extensions:
       - pdf
@@ -19,3 +20,21 @@ app:
       - json
     # local:
     #   path: storage
+    # rustfs:
+    #   endpoint: http://127.0.0.1:9000
+    #   access-key: rustfs-access-key
+    #   secret-key: rustfs-secret-key
+    #   bucket: files
+    #   region: cn-shanghai
+    # minio:
+    #   endpoint: http://127.0.0.1:9000
+    #   access-key: minio-access-key
+    #   secret-key: minio-secret-key
+    #   bucket: files
+    # s3:
+    #   endpoint: https://s3.example.com
+    #   access-key: s3-access-key
+    #   secret-key: s3-secret-key
+    #   bucket: files
+    #   region: cn-shanghai
+    #   virtual-style: true

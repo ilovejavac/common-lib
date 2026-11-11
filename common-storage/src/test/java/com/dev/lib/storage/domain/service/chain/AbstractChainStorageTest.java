@@ -3,8 +3,8 @@ package com.dev.lib.storage.domain.service.chain;
 import com.dev.lib.storage.config.AppStorageProperties;
 import com.dev.lib.storage.data.SysFile;
 import com.dev.lib.storage.data.SysFileObjectRepository;
+import com.dev.lib.storage.domain.model.ObjectStat;
 import com.dev.lib.storage.domain.model.StorageType;
-import com.dev.lib.storage.domain.service.StorageServiceNameProvider;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -22,22 +22,23 @@ class AbstractChainStorageTest {
         SysFileObjectRepository fileRepository = mock(SysFileObjectRepository.class);
         TestChainStorage storage = new TestChainStorage(
                 storageProperties(),
-                fileRepository,
-                new StorageServiceNameProvider("test-service")
+                fileRepository
         );
-        SysFile persistedFile = new SysFile();
-        persistedFile.setBizId("file-1");
-
         when(fileRepository.findByBucketNameAndObjectKeyForUpdate(
-                "test-service",
                 "documents",
                 "reports/summary.pdf"
         )).thenReturn(Optional.empty());
-        when(fileRepository.save(any(SysFile.class))).thenReturn(persistedFile);
+        when(fileRepository.save(any(SysFile.class))).thenAnswer(invocation -> {
+            SysFile file = invocation.getArgument(0);
+            file.setBizId("file-1");
+            return file;
+        });
 
         SysFile result = storage.save("documents", "reports/summary.pdf", "/data/summary.pdf", 128L);
 
-        assertThat(result).isSameAs(persistedFile);
+        assertThat(result.getBizId()).isEqualTo("file-1");
+        assertThat(result.getContentType()).isEqualTo("application/pdf");
+        assertThat(result.getCategory()).isEqualTo("document");
     }
 
     private static AppStorageProperties storageProperties() {
@@ -54,14 +55,18 @@ class AbstractChainStorageTest {
 
         private TestChainStorage(
                 AppStorageProperties fileProperties,
-                SysFileObjectRepository fileRepository,
-                StorageServiceNameProvider serviceNameProvider
+                SysFileObjectRepository fileRepository
         ) {
-            super(fileProperties, fileRepository, serviceNameProvider);
+            super(fileProperties, fileRepository);
         }
 
         private SysFile save(String bucketName, String objectKey, String storagePath, Long size) {
             return saveFileRecord(bucketName, objectKey, storagePath, size);
+        }
+
+        @Override
+        public ObjectStat stat(String bucketName, String objectKey) {
+            return new ObjectStat(0, null, null);
         }
     }
 }

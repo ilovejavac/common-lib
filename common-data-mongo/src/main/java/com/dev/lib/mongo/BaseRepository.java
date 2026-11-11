@@ -1,25 +1,27 @@
 package com.dev.lib.mongo;
 
 import com.dev.lib.entity.dsl.DslQuery;
-import com.dev.lib.entity.dsl.core.DslQueryFieldResolver;
-import com.dev.lib.entity.dsl.core.FieldMetaCache;
-import com.dev.lib.entity.dsl.core.QueryFieldMerger;
-import com.dev.lib.mongo.dsl.EntityPathManager;
-import com.dev.lib.mongo.dsl.PredicateAssembler;
 import com.dev.lib.security.util.SecurityContextHolder;
 import com.querydsl.core.types.Predicate;
-import com.querydsl.core.types.dsl.EntityPathBase;
 import com.querydsl.core.types.dsl.BooleanExpression;
-import com.querydsl.core.types.dsl.PathBuilder;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
 import org.springframework.data.repository.NoRepositoryBean;
 
-import java.util.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.StreamSupport;
+
+import static com.dev.lib.mongo.RepositoryQuerySupport.ensureNonAggregateQuery;
+import static com.dev.lib.mongo.RepositoryQuerySupport.getAllowedFields;
+import static com.dev.lib.mongo.RepositoryQuerySupport.isEmptyPredicate;
+import static com.dev.lib.mongo.RepositoryQuerySupport.resolvePageable;
+import static com.dev.lib.mongo.RepositoryQuerySupport.resolveSort;
+import static com.dev.lib.mongo.RepositoryQuerySupport.toBusinessPredicate;
 
 @NoRepositoryBean
 public interface BaseRepository<T extends MongoEntity>
@@ -36,7 +38,7 @@ public interface BaseRepository<T extends MongoEntity>
             return Collections.emptyList();
         }
         List<S> result = new ArrayList<>();
-        List<S> insertBatch = new ArrayList<>(BATCH_SIZE + 1);
+        List<S> insertBatch = new ArrayList<>(BATCH_SIZE);
 
         for (S entity : entities) {
             if (entity == null) continue;
@@ -44,7 +46,7 @@ public interface BaseRepository<T extends MongoEntity>
                 insertBatch.add(entity);
                 if (insertBatch.size() >= BATCH_SIZE) {
                     result.addAll(insert(insertBatch));
-                    insertBatch = new ArrayList<>(BATCH_SIZE + 1);
+                    insertBatch = new ArrayList<>(BATCH_SIZE);
                 }
             } else {
                 result.add(save(entity));
@@ -90,7 +92,7 @@ public interface BaseRepository<T extends MongoEntity>
 
         ensureNonAggregateQuery(query, "load");
         Predicate predicate = toPredicate(deletedFilter, query, expressions);
-        var sort = query != null ? query.toSort(getAllowedFields(query)) : org.springframework.data.domain.Sort.unsorted();
+        var sort = resolveSort(query);
         return findBy(predicate, q -> q.sortBy(sort).first());
     }
 
@@ -109,7 +111,7 @@ public interface BaseRepository<T extends MongoEntity>
         }
 
         Iterable<T> result = query != null
-                             ? findAll(predicate, query.toSort(getAllowedFields(query)))
+                             ? findAll(predicate, resolveSort(query))
                              : findAll(predicate);
 
         return StreamSupport.stream(result.spliterator(), false).toList();
@@ -178,9 +180,8 @@ public interface BaseRepository<T extends MongoEntity>
         if (deletedFilter == DeletedFilter.ONLY_DELETED) {
             return 0L;
         }
-        Predicate predicate = toPredicate(deletedFilter, query, expressions);
-        List<T> entities = StreamSupport.stream(findAll(predicate).spliterator(), false).toList();
-        return softDeleteEntities(entities);
+        Predicate predicate = RepositoryQuerySupport.withDeletedFilter(getClass(), deletedFilter, query, businessPredicate);
+        return softDeleteEntities(findAll(predicate));
     }
 
     @Override
@@ -204,16 +205,7 @@ public interface BaseRepository<T extends MongoEntity>
     @Override
     default void deleteAll(Iterable<? extends T> entities) {
 
-        if (entities == null) {
-            return;
-        }
-        List<T> candidates = new ArrayList<>();
-        for (T entity : entities) {
-            if (entity != null) {
-                candidates.add(entity);
-            }
-        }
-        softDeleteEntities(candidates);
+        softDeleteEntities(entities);
     }
 
     @Override
@@ -224,134 +216,17 @@ public interface BaseRepository<T extends MongoEntity>
 
     private Predicate toPredicate(DeletedFilter deletedFilter, DslQuery<T> query, BooleanExpression... expressions) {
 
-        com.querydsl.core.BooleanBuilder builder = new com.querydsl.core.BooleanBuilder();
-        Predicate deletedPredicate = deletedPredicate(deletedFilter, resolveEntityClass(query));
-        if (deletedPredicate != null) {
-            builder.and(deletedPredicate);
-        }
-        Predicate businessPredicate = toBusinessPredicate(query, expressions);
-        if (businessPredicate != null) {
-            builder.and(businessPredicate);
-        }
-        return builder.getValue();
+        return RepositoryQuerySupport.toPredicate(getClass(), deletedFilter, query, expressions);
     }
 
-    private Predicate toBusinessPredicate(DslQuery<T> query, BooleanExpression... expressions) {
+    private long softDeleteEntities(Iterable<? extends T> entities) {
 
-        BooleanExpression[] safeExpressions = expressions == null ? new BooleanExpression[0] : expressions;
-        if (query == null) {
-            return PredicateAssembler.assemble(null, null, safeExpressions);
-        }
-
-        Collection<QueryFieldMerger.FieldMetaValue> merged = DslQueryFieldResolver.resolveMerged(
-                query,
-                DslQueryFieldResolver.OverridePolicy.EXTERNAL_OVERRIDE_SELF
-        );
-
-        return PredicateAssembler.assemble(query, merged, safeExpressions);
-    }
-
-    private Set<String> getAllowedFields(DslQuery<T> query) {
-
-        if (query == null) return Collections.emptySet();
-        return FieldMetaCache.getMeta(query.getClass()).entityFieldNames();
-    }
-
-    private PageRequest resolvePageable(DslQuery<T> query) {
-
-        if (query == null) {
-            return PageRequest.of(0, 128, Sort.by(Sort.Order.desc("id")));
-        }
-        org.springframework.data.domain.Pageable pageable = query.toPageable(getAllowedFields(query));
-        return PageRequest.of(
-                pageable.getPageNumber(),
-                pageable.getPageSize(),
-                pageable.getSort()
-        );
-    }
-
-    private void ensureNonAggregateQuery(DslQuery<T> query, String operation) {
-
-        if (query != null && query.hasAgg()) {
-            throw new IllegalStateException("检测到 agg() 聚合配置，" + operation + " 不支持聚合查询");
-        }
-    }
-
-    private boolean isEmptyPredicate(Predicate predicate) {
-
-        if (predicate == null) {
-            return true;
-        }
-        if (predicate instanceof com.querydsl.core.BooleanBuilder builder) {
-            return !builder.hasValue();
-        }
-        return false;
-    }
-
-    @SuppressWarnings("unchecked")
-    private Class<T> resolveEntityClass(DslQuery<T> query) {
-
-        if (query != null) {
-            return (Class<T>) FieldMetaCache.getMeta(query.getClass()).entityClass();
-        }
-        for (java.lang.reflect.Type type : getClass().getGenericInterfaces()) {
-            Class<T> resolved = resolveEntityClass(type);
-            if (resolved != null) {
-                return resolved;
-            }
-        }
-        return (Class<T>) MongoEntity.class;
-    }
-
-    @SuppressWarnings("unchecked")
-    private Class<T> resolveEntityClass(java.lang.reflect.Type type) {
-
-        if (type instanceof java.lang.reflect.ParameterizedType parameterizedType) {
-            if (parameterizedType.getRawType() instanceof Class<?> rawClass) {
-                if (BaseRepository.class.equals(rawClass)) {
-                    java.lang.reflect.Type entityType = parameterizedType.getActualTypeArguments()[0];
-                    if (entityType instanceof Class<?> entityClass) {
-                        return (Class<T>) entityClass;
-                    }
-                }
-                for (java.lang.reflect.Type parent : rawClass.getGenericInterfaces()) {
-                    Class<T> resolved = resolveEntityClass(parent);
-                    if (resolved != null) {
-                        return resolved;
-                    }
-                }
-            }
-        } else if (type instanceof Class<?> clazz) {
-            for (java.lang.reflect.Type parent : clazz.getGenericInterfaces()) {
-                Class<T> resolved = resolveEntityClass(parent);
-                if (resolved != null) {
-                    return resolved;
-                }
-            }
-        }
-        return null;
-    }
-
-    private Predicate deletedPredicate(DeletedFilter deletedFilter, Class<T> entityClass) {
-
-        if (deletedFilter == DeletedFilter.INCLUDE_DELETED) {
-            return null;
-        }
-        EntityPathBase<T> entityPath = EntityPathManager.getEntityPath(entityClass);
-        PathBuilder<T> pathBuilder = new PathBuilder<>(entityPath.getType(), entityPath.getMetadata());
-        return deletedFilter == DeletedFilter.ONLY_DELETED
-               ? pathBuilder.getDateTime("deletedAt", java.time.LocalDateTime.class).isNotNull()
-               : pathBuilder.getDateTime("deletedAt", java.time.LocalDateTime.class).isNull();
-    }
-
-    private long softDeleteEntities(List<T> entities) {
-
-        if (entities == null || entities.isEmpty()) {
+        if (entities == null) {
             return 0L;
         }
-        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
         Long userId = SecurityContextHolder.current().getId();
-        List<T> activeEntities = new ArrayList<>();
+        List<T> activeEntities = new ArrayList<>(BATCH_SIZE);
         for (T entity : entities) {
             if (entity == null || entity.getDeletedAt() != null) {
                 continue;
@@ -364,6 +239,8 @@ public interface BaseRepository<T extends MongoEntity>
         if (activeEntities.isEmpty()) {
             return 0L;
         }
+        // Prepare all candidates before callbacks can reset deletion state on new entities.
+        // Keep one saveAll delegation so repository overrides retain the same operation boundary.
         saveAll(activeEntities);
         return activeEntities.size();
     }

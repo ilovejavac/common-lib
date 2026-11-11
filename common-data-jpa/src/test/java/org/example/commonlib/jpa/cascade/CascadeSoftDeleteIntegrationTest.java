@@ -4,9 +4,13 @@ import com.dev.lib.entity.dsl.Condition;
 import com.dev.lib.entity.dsl.DslQuery;
 import com.dev.lib.jpa.entity.BaseRepository;
 import com.dev.lib.jpa.entity.JpaEntity;
+import com.dev.lib.jpa.entity.RepositoryUtils;
+import com.querydsl.core.types.dsl.Expressions;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.FlushModeType;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
@@ -15,17 +19,31 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import org.junit.jupiter.api.Test;
+import org.hibernate.SessionFactory;
+import org.hibernate.FlushMode;
+import org.hibernate.Session;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.event.service.spi.EventListenerRegistry;
+import org.hibernate.event.spi.EventType;
+import org.hibernate.event.spi.FlushEventListener;
+import org.hibernate.event.spi.FlushEntityEventListener;
+import org.hibernate.stat.Statistics;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 class CascadeSoftDeleteIntegrationTest {
 
@@ -41,6 +59,110 @@ class CascadeSoftDeleteIntegrationTest {
                     "spring.jpa.show-sql=false",
                     "spring.application.name=cascade-soft-delete-test"
             );
+
+    @Test
+    void cascadeDeleteShouldUseOnlyBulkSqlAndSynchronizeOnce() {
+
+        contextRunner.run(context -> {
+            CascadeParentRepo repository = context.getBean(CascadeParentRepo.class);
+            CascadeParent parent = new CascadeParent();
+            CascadeChild child = new CascadeChild();
+            parent.addChild(child);
+            repository.save(parent);
+
+            Statistics statistics = RepositoryUtils.unwrap(repository).getEntityManagerFactory()
+                    .unwrap(SessionFactory.class).getStatistics();
+            statistics.setStatisticsEnabled(true);
+            AtomicInteger flushes = new AtomicInteger();
+            AtomicInteger entityScans = new AtomicInteger();
+            EventListenerRegistry listeners = RepositoryUtils.unwrap(repository).getEntityManagerFactory()
+                    .unwrap(SessionFactoryImplementor.class).getServiceRegistry().getService(EventListenerRegistry.class);
+            listeners.appendListeners(EventType.FLUSH, (FlushEventListener) event -> flushes.incrementAndGet());
+            listeners.appendListeners(EventType.FLUSH_ENTITY, (FlushEntityEventListener) event -> entityScans.incrementAndGet());
+            context.getBean(TransactionTemplate.class).executeWithoutResult(status -> {
+                EntityManager entityManager = RepositoryUtils.unwrap(repository).getEntityManager();
+                CascadeParent managed = entityManager.find(CascadeParent.class, parent.getId());
+                entityManager.find(CascadeChild.class, child.getId());
+                statistics.clear();
+                flushes.set(0);
+                entityScans.set(0);
+                repository.delete(managed);
+
+                assertThat(statistics.getEntityLoadCount()).isZero();
+                assertThat(statistics.getEntityUpdateCount()).isZero();
+                assertThat(statistics.getEntityDeleteCount()).isZero();
+                assertThat(flushes.get()).isEqualTo(1);
+                assertThat(entityScans.get()).isEqualTo(2);
+                assertThat(entityManager.getFlushMode()).isEqualTo(FlushModeType.AUTO);
+            });
+        });
+    }
+
+    @Test
+    void cascadeDeleteShouldRestoreExactFlushModeWhenStatementFails() {
+
+        contextRunner.run(context -> {
+            CascadeParentRepo repository = context.getBean(CascadeParentRepo.class);
+            context.getBean(TransactionTemplate.class).executeWithoutResult(status -> {
+                status.setRollbackOnly();
+                Session session = RepositoryUtils.unwrap(repository).getEntityManager().unwrap(Session.class);
+                session.setHibernateFlushMode(FlushMode.MANUAL);
+
+                assertThatThrownBy(() -> repository.delete(Expressions.booleanTemplate("missingProperty = 1")))
+                        .isInstanceOf(RuntimeException.class);
+                assertThat(session.getHibernateFlushMode()).isEqualTo(FlushMode.MANUAL);
+            });
+        });
+    }
+
+    @Test
+    void cascadeDeleteShouldFlushPendingInsertsBeforeBulkSqlInCommitFlushMode() {
+
+        contextRunner.run(context -> {
+            CascadeParentRepo repository = context.getBean(CascadeParentRepo.class);
+            JdbcTemplate jdbcTemplate = context.getBean(JdbcTemplate.class);
+            context.getBean(TransactionTemplate.class).executeWithoutResult(status -> {
+                EntityManager entityManager = RepositoryUtils.unwrap(repository).getEntityManager();
+                entityManager.setFlushMode(FlushModeType.COMMIT);
+                CascadeParent parent = new CascadeParent();
+                CascadeChild child = new CascadeChild();
+                parent.addChild(child);
+                repository.save(parent);
+
+                assertThat(repository.delete(new CascadeParentQuery().setBizId(parent.getBizId()))).isEqualTo(1);
+                assertThat(queryDeleted(jdbcTemplate, "cascade_parent", parent.getId())).isEqualTo(parent.getId());
+                assertThat(queryDeleted(jdbcTemplate, "cascade_child", child.getId())).isEqualTo(child.getId());
+                assertThat(entityManager.contains(parent)).isFalse();
+                assertThat(entityManager.getFlushMode()).isEqualTo(FlushModeType.COMMIT);
+            });
+        });
+    }
+
+    @Test
+    void loadsShouldResolveBusinessFieldsOnce() {
+
+        contextRunner.run(context -> {
+            CascadeParentRepo repository = context.getBean(CascadeParentRepo.class);
+            CascadeParent parent = repository.save(new CascadeParent());
+            CascadeParentQuery query = spy(new CascadeParentQuery().setBizId(parent.getBizId()));
+
+            assertThat(repository.loads(query)).extracting(JpaEntity::getId).containsExactly(parent.getId());
+            verify(query, times(1)).getExternalFields();
+        });
+    }
+
+    @Test
+    void deleteShouldReuseTheValidatedBusinessPredicate() {
+
+        contextRunner.run(context -> {
+            CascadeParentRepo repository = context.getBean(CascadeParentRepo.class);
+            CascadeParent parent = repository.save(new CascadeParent());
+            CascadeParentQuery query = spy(new CascadeParentQuery().setBizId(parent.getBizId()));
+
+            assertThat(repository.delete(query)).isEqualTo(1);
+            verify(query, times(1)).getExternalFields();
+        });
+    }
 
     @Test
     void deleteEntityShouldSoftDeleteOneToManyChildren() {

@@ -1,10 +1,7 @@
 package com.dev.lib.search;
 
 import com.dev.lib.entity.dsl.DslQuery;
-import com.dev.lib.entity.dsl.core.DslQueryFieldResolver;
-import com.dev.lib.entity.dsl.core.QueryFieldMerger;
 import com.dev.lib.entity.id.IDWorker;
-import com.dev.lib.search.dsl.PredicateAssembler;
 import com.dev.lib.search.dsl.SortBuilder;
 import com.dev.lib.security.util.SecurityContextHolder;
 import com.dev.lib.security.util.UserDetails;
@@ -19,26 +16,25 @@ import org.opensearch.client.opensearch.core.search.Hit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
+
+import static com.dev.lib.search.RepositoryBatchSupport.forEachBatch;
+import static com.dev.lib.search.RepositoryQuerySupport.ensureNonAggregateQuery;
+import static com.dev.lib.search.RepositoryQuerySupport.resolvePageable;
+import static com.dev.lib.search.RepositoryQuerySupport.toQuery;
 
 @Slf4j
 @SuppressWarnings("all")
 public abstract class BaseRepository<T extends SearchEntity> implements SearchRepository<T> {
 
     private static final int BATCH_SIZE = 256;
-
-    private static final int DEFAULT_PAGE_SIZE = 128;
 
     private static final int DEFAULT_LOADS_SIZE = 10000;
 
@@ -105,28 +101,20 @@ public abstract class BaseRepository<T extends SearchEntity> implements SearchRe
         List<S> list = toList(entities);
         if (list.isEmpty()) return list;
 
-        List<BulkOperation> batch = new ArrayList<>(BATCH_SIZE + 1);
-        for (S entity : list) {
+        forEachBatch(list, BATCH_SIZE, entity -> {
             if (entity.isNew()) {
                 prePersist(entity);
             } else {
                 preUpdate(entity);
             }
-            batch.add(BulkOperation.of(op -> op
+            return BulkOperation.of(op -> op
                     .index(idx -> idx
                             .index(indexName())
                             .id(entity.getBizId())
                             .document(entity)
                     )
-            ));
-            if (batch.size() >= BATCH_SIZE) {
-                executeBulk(batch);
-                batch.clear();
-            }
-        }
-        if (!batch.isEmpty()) {
-            executeBulk(batch);
-        }
+            );
+        }, this::executeBulk);
         return list;
     }
 
@@ -208,26 +196,21 @@ public abstract class BaseRepository<T extends SearchEntity> implements SearchRe
 
     public List<T> findAllById(Iterable<String> ids) {
 
-        if (ids == null) {
-            return Collections.emptyList();
-        }
-        List<String> idList = toList(ids).stream()
-                .map(String::valueOf)
-                .toList();
-        if (idList.isEmpty()) return Collections.emptyList();
-        try {
-            MgetResponse<T> response = client.mget(
-                    m -> m.index(indexName()).ids(idList),
-                    entityClass()
-            );
-            return response.docs().stream()
-                    .filter(doc -> doc.result().found())
-                    .map(doc -> doc.result().source())
-                    .filter(Objects::nonNull)
-                    .toList();
-        } catch (IOException e) {
-            throw new RuntimeException("批量查询失败", e);
-        }
+        List<T> results = new ArrayList<>();
+        forEachBatch(ids, BATCH_SIZE, String::valueOf, batch -> {
+            try {
+                MgetResponse<T> response = client.mget(
+                        m -> m.index(indexName()).ids(batch), entityClass());
+                response.docs().stream()
+                        .filter(doc -> doc.result().found())
+                        .map(doc -> doc.result().source())
+                        .filter(Objects::nonNull)
+                        .forEach(results::add);
+            } catch (IOException e) {
+                throw new RuntimeException("批量查询失败", e);
+            }
+        });
+        return Collections.unmodifiableList(results);
     }
 
     public long count() {
@@ -268,23 +251,10 @@ public abstract class BaseRepository<T extends SearchEntity> implements SearchRe
 
     public void deleteAllById(Iterable<? extends String> ids) {
 
-        if (ids == null) {
-            return;
-        }
-        List<BulkOperation> batch = new ArrayList<>(BATCH_SIZE + 1);
-        for (String id : ids) {
-            if (id == null) continue;
-            batch.add(BulkOperation.of(op -> op
-                    .delete(d -> d.index(indexName()).id(id))
-            ));
-            if (batch.size() >= BATCH_SIZE) {
-                executeBulk(batch);
-                batch.clear();
-            }
-        }
-        if (!batch.isEmpty()) {
-            executeBulk(batch);
-        }
+        forEachBatch(ids, BATCH_SIZE,
+                id -> id == null ? null : BulkOperation.of(op -> op
+                        .delete(d -> d.index(indexName()).id(id))),
+                this::executeBulk);
     }
 
     public void deleteAll(Iterable<? extends T> entities) {
@@ -292,7 +262,8 @@ public abstract class BaseRepository<T extends SearchEntity> implements SearchRe
         if (entities == null) {
             return;
         }
-        List<String> ids = toList(entities).stream()
+        // Resolve the complete input before physical deletion so invalid entities fail before any write.
+        List<String> ids = StreamSupport.stream(entities.spliterator(), false)
                 .map(SearchEntity::getBizId)
                 .filter(Objects::nonNull)
                 .toList();
@@ -492,11 +463,7 @@ public abstract class BaseRepository<T extends SearchEntity> implements SearchRe
 
     public long delete(DslQuery<T> dslQuery, Query... extraQueries) {
 
-        ensureNonAggregateQuery(dslQuery, "delete");
-        if (!hasBusinessCondition(dslQuery, extraQueries)) {
-            throw new IllegalArgumentException("批量删除必须指定业务条件，防止误删全表");
-        }
-        return delete(toQuery(dslQuery, extraQueries));
+        return delete(RepositoryQuerySupport.toDeleteQuery(dslQuery, extraQueries));
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -508,7 +475,7 @@ public abstract class BaseRepository<T extends SearchEntity> implements SearchRe
         UserDetails   user = SecurityContextHolder.current();
 
         if (entity.getId() == null) {
-            entity.setId(IDWorker.nextID());  // 加这个
+            entity.setId(IDWorker.nextID());
         }
         if (entity.getBizId() == null) {
             entity.setBizId(IDWorker.newId());
@@ -533,71 +500,9 @@ public abstract class BaseRepository<T extends SearchEntity> implements SearchRe
     // ═══════════════════════════════════════════════════════════════
     // 内部方法
     // ═══════════════════════════════════════════════════════════════
-    private Query toQuery(DslQuery<T> dslQuery, Query... extraQueries) {
-
-        Query[] normalizedExtraQueries = extraQueries == null ? new Query[0] : extraQueries;
-        if (dslQuery == null && normalizedExtraQueries.length == 0) {
-            return Query.of(q -> q.matchAll(m -> m));
-        }
-
-        Collection<QueryFieldMerger.FieldMetaValue> fields = null;
-        if (dslQuery != null) {
-            fields = DslQueryFieldResolver.resolveMerged(
-                    dslQuery,
-                    DslQueryFieldResolver.OverridePolicy.EXTERNAL_OVERRIDE_SELF
-            );
-        }
-        return PredicateAssembler.assemble(dslQuery, fields, normalizedExtraQueries);
-    }
-
-    private Pageable resolvePageable(DslQuery<T> dslQuery, Set<String> allowedFields) {
-
-        if (dslQuery == null) {
-            return PageRequest.of(0, DEFAULT_PAGE_SIZE, Sort.by(Sort.Order.desc("id")));
-        }
-        return dslQuery.toPageable(allowedFields);
-    }
-
-    private boolean hasBusinessCondition(DslQuery<T> dslQuery, Query... extraQueries) {
-
-        if (extraQueries != null && Arrays.stream(extraQueries).anyMatch(Objects::nonNull)) {
-            return true;
-        }
-        if (dslQuery == null) {
-            return false;
-        }
-        return !DslQueryFieldResolver.resolveMerged(
-                dslQuery,
-                DslQueryFieldResolver.OverridePolicy.EXTERNAL_OVERRIDE_SELF
-        ).isEmpty();
-    }
-
-    private void ensureNonAggregateQuery(DslQuery<T> query, String operation) {
-
-        if (query != null && query.hasAgg()) {
-            throw new IllegalStateException("检测到 agg() 聚合配置，" + operation + " 不支持聚合查询");
-        }
-    }
-
-    private static final Map<Class<?>, Map<String, Class<?>>> FIELD_TYPE_CACHE = new ConcurrentHashMap<>();
-
     private Map<String, Class<?>> getFieldTypes() {
 
-        return FIELD_TYPE_CACHE.computeIfAbsent(
-                entityClass(), BaseRepository::scanFieldTypes
-        );
-    }
-
-    private static Map<String, Class<?>> scanFieldTypes(Class<?> clazz) {
-
-        Map<String, Class<?>> types = new LinkedHashMap<>();
-        Class<?> current = clazz;
-        while (current != null && current != Object.class) {
-            Arrays.stream(current.getDeclaredFields())
-                    .forEach(field -> types.putIfAbsent(field.getName(), field.getType()));
-            current = current.getSuperclass();
-        }
-        return types;
+        return RepositoryQuerySupport.fieldTypes(entityClass());
     }
 
     private void executeBulk(List<BulkOperation> operations) {

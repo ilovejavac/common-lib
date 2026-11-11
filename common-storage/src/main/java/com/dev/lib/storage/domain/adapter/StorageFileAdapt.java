@@ -5,7 +5,7 @@ import com.dev.lib.storage.data.SysFileBizIdRepository;
 import com.dev.lib.storage.data.SysFileToStorageFileMapper;
 import com.dev.lib.storage.domain.model.StorageFile;
 import com.dev.lib.storage.domain.model.StorageFileToSysFileMapper;
-import com.dev.lib.storage.domain.service.StorageServiceNameProvider;
+import com.dev.lib.storage.domain.service.StorageMetadataResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,47 +25,32 @@ public class StorageFileAdapt implements StorageFileRepo {
 
     private final StorageFileToSysFileMapper sysFileMapper;
 
-    private final StorageServiceNameProvider serviceNameProvider;
-
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void remove(String bizId) {
 
-        Optional<SysFile> loadedFile = fileRepository.findByBizIdAndServiceName(
-                bizId,
-                serviceNameProvider.currentServiceName()
-        );
+        Optional<SysFile> loadedFile = fileRepository.findByBizId(bizId);
         loadedFile.ifPresent(fileRepository::delete);
     }
 
     @Override
     public StorageFile findByBizId(String value) {
 
-        return storageFileMapper.convert(
-                fileRepository.findByBizIdAndServiceName(
-                        value,
-                        serviceNameProvider.currentServiceName()
-                ).orElse(null)
-        );
+        return storageFileMapper.convert(fileRepository.findByBizId(value).orElse(null));
     }
 
     @Override
     public void saveFile(StorageFile storageFile) {
 
         SysFile sysFile = sysFileMapper.convert(storageFile);
-        if (sysFile.getServiceName() == null || sysFile.getServiceName().isBlank()) {
-            sysFile.setServiceName(serviceNameProvider.currentServiceName());
-        }
+        StorageMetadataResolver.applyDefaults(sysFile);
         fileRepository.save(sysFile);
     }
 
     @Override
     public List<StorageFile> findByIds(Collection<String> ids) {
 
-        return fileRepository.findAllByBizIdInAndServiceName(
-                        ids,
-                        serviceNameProvider.currentServiceName()
-                )
+        return fileRepository.findAllByBizIdIn(ids)
                 .stream()
                 .map(storageFileMapper::convert)
                 .toList();
@@ -74,10 +59,7 @@ public class StorageFileAdapt implements StorageFileRepo {
     @Override
     public Collection<String> collectRemovePath(Collection<String> ids) {
 
-        List<SysFile> files = fileRepository.findAllByBizIdInAndServiceName(
-                ids,
-                serviceNameProvider.currentServiceName()
-        );
+        List<SysFile> files = fileRepository.findAllByBizIdIn(ids);
         HashSet<String> paths = new HashSet<>();
         for (SysFile file : files) {
             if (file.getStoragePath() != null && !file.getStoragePath().isBlank()) {
@@ -95,7 +77,7 @@ public class StorageFileAdapt implements StorageFileRepo {
         if (ids == null || ids.isEmpty()) {
             return;
         }
-        fileRepository.deleteAllByBizIdInAndServiceName(ids, serviceNameProvider.currentServiceName());
+        fileRepository.deleteAllByBizIdIn(ids);
     }
 
 }

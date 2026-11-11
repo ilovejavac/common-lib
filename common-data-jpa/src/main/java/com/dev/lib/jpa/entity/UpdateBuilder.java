@@ -10,10 +10,7 @@ import com.querydsl.core.types.Path;
 import com.querydsl.core.types.Predicate;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAUpdateClause;
-import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.util.ReflectionUtils;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -23,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 基于 QueryDSL 的批量更新，所有赋值在数据库侧一次 UPDATE 完成，避免先查后改的并发竞争。
- * 调用方需要处于事务中（例如方法标注 @Transactional）。
+ * 复用所属数据源的活动事务，无事务时自动创建。
  */
 public final class UpdateBuilder<T extends JpaEntity> {
 
@@ -71,26 +68,21 @@ public final class UpdateBuilder<T extends JpaEntity> {
 
         ensureAuditAssignments();
 
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            return doExecute();
-        }
-        // 无活动事务时自管理一个事务，保证批量更新的原子性（行为与旧版 TransactionHelper 一致）
-        TransactionTemplate template = new TransactionTemplate(new JpaTransactionManager(impl.getEntityManagerFactory()));
-        return template.execute(status -> doExecute());
+        return RepositoryTransactionSupport.call(impl, () -> doExecute(businessPredicate));
     }
 
-    private long doExecute() {
+    private long doExecute(Predicate businessPredicate) {
 
         JPAUpdateClause clause = impl.getQueryFactory().update(impl.getPath());
         for (Assignment assignment : assignments.values()) {
             applyAssignment(clause, assignment);
         }
-        Predicate predicate = RepositoryPredicateSupport.buildPredicate(
+        Predicate predicate = RepositoryPredicateSupport.buildScopedPredicate(
                 impl.getPathBuilder(),
                 impl.getPath(),
                 impl.getDeletedPath(),
-                dslQuery,
-                expressions
+                new QueryContext(),
+                businessPredicate
         );
         long affected = clause.where(predicate).execute();
         if (affected > 0) {

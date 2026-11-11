@@ -5,8 +5,10 @@ import com.dev.lib.jpa.entity.JpaEntity;
 import com.dev.lib.jpa.entity.write.RepositoryWriteContext;
 import com.dev.lib.jpa.multiple.JpaDialect;
 import com.dev.lib.jpa.multiple.JpaDatasource;
+import com.querydsl.core.types.dsl.Expressions;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.junit.jupiter.api.Test;
@@ -20,9 +22,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.LazyConnectionDataSourceProxy;
+import org.springframework.orm.jpa.EntityManagerHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.sql.DataSource;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @ExtendWith(OutputCaptureExtension.class)
 class MultiJpaDatasourceIntegrationTest {
@@ -34,6 +41,36 @@ class MultiJpaDatasourceIntegrationTest {
                     "spring.jpa.open-in-view=false",
                     "spring.application.name=multi-jpa-datasource-test"
             );
+
+    @Test
+    void updateShouldRejectTransactionFromAnotherDatasourceBeforeExecutingSql() {
+
+        contextRunner.run(context -> {
+            assertThat(context).hasNotFailed();
+            MultiOrderRepo repository = context.getBean(MultiOrderRepo.class);
+            TransactionTemplate archiveTransaction = new TransactionTemplate(
+                    context.getBean("archiveDsTransactionManager", PlatformTransactionManager.class)
+            );
+
+            Runnable verifyWrongTransaction = () -> assertThatThrownBy(() -> repository.update()
+                            .set(MultiOrder::getModifierId, 1L)
+                            .where(null, Expressions.TRUE)
+                            .execute())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("EntityManagerFactory");
+            archiveTransaction.executeWithoutResult(status -> verifyWrongTransaction.run());
+
+            EntityManagerFactory primaryFactory = context.getBean("primaryDsEntityManagerFactory", EntityManagerFactory.class);
+            EntityManager primaryEntityManager = primaryFactory.createEntityManager();
+            TransactionSynchronizationManager.bindResource(primaryFactory, new EntityManagerHolder(primaryEntityManager));
+            try {
+                archiveTransaction.executeWithoutResult(status -> verifyWrongTransaction.run());
+            } finally {
+                TransactionSynchronizationManager.unbindResource(primaryFactory);
+                primaryEntityManager.close();
+            }
+        });
+    }
 
     @Test
     void shouldRegisterBaseRepositoryAndTransactionManagersInMultiDatasourceMode() {

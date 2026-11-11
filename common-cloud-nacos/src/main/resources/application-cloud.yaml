@@ -1,4 +1,7 @@
 dubbo:
+  service:
+    shutdown:
+      wait: 35000
   provider:
     timeout: 30000
     retries: 0
@@ -11,27 +14,32 @@ dubbo:
     retries: 0
   application:
     name: ${spring.application.name}.rpc.dubbo
-    qos-enable: false
-    qos-accept-foreign-ip: false
     register-mode: instance
-    enable-file-cache: false
+    metadata-type: local
+    qos-enable: false
+    enable-file-cache: true
   protocol:
     name: tri
     port: -1
     threadpool: virtual
-    payload: 104857600
+    payload: 10485760
     triple:
       http3:
         enabled: false
         negotiation: false # 是否启用HTTP3协商如果设置为false，HTTP2的alt-svc协商将被跳过，从而启用HTTP3但使消费者端禁用HTTP2
       verbose: false # 是否启用冗长模式。当为真时，应用程序会生成详细的日志输出，以帮助调试和监控
+      max-body-size: 10485760
+      max-response-body-size: 10485760
   registry:
     address: nacos://${app.cloud.username}:${app.cloud.password}@${app.cloud.host}:${app.cloud.port}
     parameters:
       namespace: ${app.cloud.namespace}
-    use-as-config-center: true
+    use-as-config-center: false
     use-as-metadata-center: true
-    group: ${app.cloud.group}
+    group: DUBBO_${app.cloud.group}
+  metadata-report:
+    group: DUBBO_METADATA
+    report-definition: false
   scan:
     base-packages: ${app.dubbo.scan-packages}
 spring:

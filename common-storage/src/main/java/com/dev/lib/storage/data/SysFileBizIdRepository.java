@@ -18,7 +18,6 @@ import java.util.Optional;
  *
  * 查询维度：
  * - bizId：业务 ID（主键）
- * - serviceName：服务归属
  */
 public interface SysFileBizIdRepository extends BaseRepository<SysFile> {
 
@@ -29,23 +28,11 @@ public interface SysFileBizIdRepository extends BaseRepository<SysFile> {
 
         private String bizId;
 
-        private String serviceName;
-
     }
 
     default List<SysFile> findAllByBizIdIn(Collection<String> bizIds) {
 
         return loads(new Query().setBizIdIn(bizIds));
-    }
-
-    default Optional<SysFile> findByBizIdAndServiceName(String bizId, String serviceName) {
-
-        return load(new Query().setBizId(bizId).setServiceName(serviceName));
-    }
-
-    default List<SysFile> findAllByBizIdInAndServiceName(Collection<String> bizIds, String serviceName) {
-
-        return loads(new Query().setServiceName(serviceName).setBizIdIn(bizIds));
     }
 
     default Optional<SysFile> findByBizIdForUpdate(String bizId) {
@@ -62,14 +49,6 @@ public interface SysFileBizIdRepository extends BaseRepository<SysFile> {
             return;
         }
         delete(new Query().setBizIdIn(bizIds));
-    }
-
-    default void deleteAllByBizIdInAndServiceName(Collection<String> bizIds, String serviceName) {
-
-        if (bizIds == null || bizIds.isEmpty()) {
-            return;
-        }
-        delete(new Query().setServiceName(serviceName).setBizIdIn(bizIds));
     }
 
     default Optional<SysFile> findByBizId(String bizId) {

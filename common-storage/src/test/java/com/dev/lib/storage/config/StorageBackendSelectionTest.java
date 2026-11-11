@@ -1,10 +1,11 @@
 package com.dev.lib.storage.config;
 
 import com.dev.lib.storage.data.SysFileObjectRepository;
-import com.dev.lib.storage.domain.service.StorageServiceNameProvider;
 import com.dev.lib.storage.domain.service.chain.LocalChainStorage;
 import com.dev.lib.storage.domain.service.chain.MinioChainStorage;
 import com.dev.lib.storage.domain.service.chain.OssChainStorage;
+import com.dev.lib.storage.domain.service.chain.RustfsChainStorage;
+import com.dev.lib.storage.domain.service.chain.S3ChainStorage;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
@@ -20,8 +21,7 @@ class StorageBackendSelectionTest {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ConfigurationPropertiesAutoConfiguration.class))
             .withUserConfiguration(StorageTestConfig.class)
-            .withBean(SysFileObjectRepository.class, () -> mock(SysFileObjectRepository.class))
-            .withBean(StorageServiceNameProvider.class, () -> new StorageServiceNameProvider("test-service"));
+            .withBean(SysFileObjectRepository.class, () -> mock(SysFileObjectRepository.class));
 
     @Test
     void shouldAutoRegisterLocalStorageWhenOnlyLocalPathIsConfigured() {
@@ -50,6 +50,47 @@ class StorageBackendSelectionTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(MinioChainStorage.class);
                     assertThat(context).doesNotHaveBean(LocalChainStorage.class);
+                    assertThat(context).doesNotHaveBean(OssChainStorage.class);
+                });
+    }
+
+    @Test
+    void shouldAutoRegisterRustfsStorageWhenOnlyRustfsIsConfigured() {
+
+        contextRunner
+                .withPropertyValues(
+                        "app.storage.rustfs.endpoint=http://127.0.0.1:9000",
+                        "app.storage.rustfs.access-key=test-access",
+                        "app.storage.rustfs.secret-key=test-secret",
+                        "app.storage.rustfs.bucket=test-bucket",
+                        "app.storage.rustfs.region=cn-shanghai"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(RustfsChainStorage.class);
+                    assertThat(context).doesNotHaveBean(LocalChainStorage.class);
+                    assertThat(context).doesNotHaveBean(MinioChainStorage.class);
+                    assertThat(context).doesNotHaveBean(OssChainStorage.class);
+                });
+    }
+
+    @Test
+    void shouldAutoRegisterS3StorageWhenOnlyS3IsConfigured() {
+
+        contextRunner
+                .withPropertyValues(
+                        "app.storage.s3.endpoint=https://s3.example.com",
+                        "app.storage.s3.access-key=test-access",
+                        "app.storage.s3.secret-key=test-secret",
+                        "app.storage.s3.bucket=test-bucket",
+                        "app.storage.s3.region=cn-shanghai"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(S3ChainStorage.class);
+                    assertThat(context).doesNotHaveBean(LocalChainStorage.class);
+                    assertThat(context).doesNotHaveBean(MinioChainStorage.class);
+                    assertThat(context).doesNotHaveBean(RustfsChainStorage.class);
                     assertThat(context).doesNotHaveBean(OssChainStorage.class);
                 });
     }
@@ -96,7 +137,9 @@ class StorageBackendSelectionTest {
             StorageAutoConfig.class,
             LocalChainStorage.class,
             MinioChainStorage.class,
-            OssChainStorage.class
+            OssChainStorage.class,
+            RustfsChainStorage.class,
+            S3ChainStorage.class
     })
     static class StorageTestConfig {
     }

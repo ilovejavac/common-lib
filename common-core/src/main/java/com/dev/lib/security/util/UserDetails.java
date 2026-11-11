@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Data
-@Builder
+@lombok.Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @Accessors(chain = true)

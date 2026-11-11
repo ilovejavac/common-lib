@@ -1,0 +1,79 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - rustfs
+    networks:
+      - infra
+
+  rustfs:
+    image: rustfs/rustfs:1.0.4
+    restart: unless-stopped
+    ports:
+      - "9001:9001"
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-change-me-please}
+      RUSTFS_REGION: ${RUSTFS_REGION:-cn-shanghai}
+      RUSTFS_SERVER_DOMAINS: ${RUSTFS_SERVER_DOMAINS:-s3.example.com}
+    volumes:
+      - ./data/rustfs:/data
+    networks:
+      - infra
+
+  pgsql:
+    image: postgis/postgis:18-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-root}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-please}
+    ports:
+      - "15432:5432"
+    volumes:
+      - ./data/pgsql:/var/lib/postgresql
+    networks:
+      - infra
+
+  redis:
+    image: bitnami/redis:latest
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change-me-please}
+    ports:
+      - "16379:6379"
+    volumes:
+      - ./data/redis:/bitnami/redis/data
+    networks:
+      - infra
+
+  nacos:
+    image: nacos/nacos-server:v3.2.2
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN:-VGhpc0lzTXlDdXN0b21TZWNyZXRLZXkwMTIzNDU2Nzg=}
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY:-serverIdentity}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:-security}
+    ports:
+      - "18080:8080"
+      - "8848:8848"
+      - "9848:9848"
+      - "9849:9849"
+    volumes:
+      - ./data/nacos:/home/nacos/data
+      - ./logs/nacos:/home/nacos/logs
+    networks:
+      - infra
+
+networks:
+  infra:
+    name: infra
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.81.0/24

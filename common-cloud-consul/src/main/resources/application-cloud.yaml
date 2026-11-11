@@ -1,4 +1,7 @@
 dubbo:
+  service:
+    shutdown:
+      wait: 35000
   provider:
     timeout: 30000
     retries: 0

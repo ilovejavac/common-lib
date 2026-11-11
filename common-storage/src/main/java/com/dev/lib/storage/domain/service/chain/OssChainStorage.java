@@ -3,15 +3,19 @@ package com.dev.lib.storage.domain.service.chain;
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
 import com.aliyun.oss.model.AppendObjectRequest;
+import com.aliyun.oss.model.GeneratePresignedUrlRequest;
 import com.aliyun.oss.model.OSSObject;
 import com.aliyun.oss.model.ObjectMetadata;
+import com.aliyun.oss.HttpMethod;
 import com.dev.lib.storage.config.AppStorageProperties;
 import com.dev.lib.storage.config.condition.ConditionalOnResolvedStorageType;
 import com.dev.lib.storage.data.SysFile;
 import com.dev.lib.storage.data.SysFileObjectRepository;
 import com.dev.lib.storage.Storage;
+import com.dev.lib.storage.domain.model.ObjectStat;
+import com.dev.lib.storage.domain.model.PresignedDownload;
+import com.dev.lib.storage.domain.model.PresignedUpload;
 import com.dev.lib.storage.domain.model.StorageType;
-import com.dev.lib.storage.domain.service.StorageServiceNameProvider;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
@@ -19,11 +23,17 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.*;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.io.FilterInputStream;
+import java.time.Instant;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 阿里云 OSS 链式存储服务实现
@@ -39,40 +49,64 @@ public class OssChainStorage extends AbstractChainStorage implements ChainStorag
 
     private OSS ossClient;
 
+    private OSS presignClient;
+
     public OssChainStorage(
             AppStorageProperties fileProperties,
-            SysFileObjectRepository fileRepository,
-            StorageServiceNameProvider serviceNameProvider
+            SysFileObjectRepository fileRepository
     ) {
-        super(fileProperties, fileRepository, serviceNameProvider);
+        super(fileProperties, fileRepository);
     }
 
     @Override
     public void afterPropertiesSet() throws Exception {
         AppStorageProperties.Oss oss = fileProperties.getOss();
-        ossClient = new OSSClientBuilder().build(
-                oss.getEndpoint(),
+        ossClient = buildClient(oss.getEndpoint());
+        String publicEndpoint = fileProperties.getPublicEndpoint();
+        presignClient = StringUtils.hasText(publicEndpoint)
+                ? buildClient(publicEndpoint)
+                : ossClient;
+    }
+
+    private OSS buildClient(String endpoint) {
+        AppStorageProperties.Oss oss = fileProperties.getOss();
+        return new OSSClientBuilder().build(
+                endpoint,
                 oss.getAccessKey(),
                 oss.getSecretKey()
         );
     }
 
+    private OSS presignClient() {
+        return presignClient != null ? presignClient : ossClient;
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public SysFile upload(String bucketName, String objectKey, MultipartFile file) throws IOException {
-        return upload(bucketName, objectKey, file.getInputStream());
+        return upload(bucketName, objectKey, file.getInputStream(), file.getContentType(), file.getSize());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public SysFile upload(String bucketName, String objectKey, InputStream inputStream) throws IOException {
+        return upload(bucketName, objectKey, inputStream, null, null);
+    }
+
+    private SysFile upload(
+            String bucketName,
+            String objectKey,
+            InputStream inputStream,
+            String contentType,
+            Long size
+    ) throws IOException {
         ensureBucketExists(bucketName);
         // 流式上传，不预先读取内容到内存
         ossClient.putObject(bucketName, objectKey, inputStream);
 
         // 注意：由于未读取文件内容，无法获取文件大小
         // 将保存记录但 size 为 null，并返回文件记录
-        return saveFileRecord(bucketName, objectKey, bucketName + "/" + objectKey, null);
+        return saveFileRecord(bucketName, objectKey, bucketName + "/" + objectKey, size, contentType);
     }
 
     @Override
@@ -108,7 +142,75 @@ public class OssChainStorage extends AbstractChainStorage implements ChainStorag
         java.util.Date expiration = new java.util.Date(
                 System.currentTimeMillis() + expireSeconds * 1000L
         );
-        return ossClient.generatePresignedUrl(bucketName, objectKey, expiration).toString();
+        return presignClient().generatePresignedUrl(bucketName, objectKey, expiration).toString();
+    }
+
+    @Override
+    public PresignedUpload presignUpload(
+            String bucketName,
+            String objectKey,
+            int expireSeconds,
+            String contentType
+    ) {
+        try {
+            GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(
+                    bucketName,
+                    objectKey,
+                    HttpMethod.PUT
+            );
+            request.setExpiration(new Date(System.currentTimeMillis() + expireSeconds * 1000L));
+
+            Map<String, String> headers = new LinkedHashMap<>();
+            if (StringUtils.hasText(contentType)) {
+                request.setContentType(contentType);
+                headers.put("Content-Type", contentType);
+            }
+
+            URL url = presignClient().generatePresignedUrl(request);
+            return new PresignedUpload(
+                    "PUT",
+                    url.toString(),
+                    headers,
+                    Instant.now().plusSeconds(expireSeconds)
+            );
+        } catch (Exception e) {
+            throw new RuntimeException("OSS presignUpload failed", e);
+        }
+    }
+
+    @Override
+    public PresignedDownload presignDownload(String bucketName, String objectKey, int expireSeconds) {
+        try {
+            GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(
+                    bucketName,
+                    objectKey,
+                    HttpMethod.GET
+            );
+            request.setExpiration(new Date(System.currentTimeMillis() + expireSeconds * 1000L));
+
+            URL url = presignClient().generatePresignedUrl(request);
+            return new PresignedDownload(
+                    "GET",
+                    url.toString(),
+                    Instant.now().plusSeconds(expireSeconds)
+            );
+        } catch (Exception e) {
+            throw new RuntimeException("OSS presignDownload failed", e);
+        }
+    }
+
+    @Override
+    public ObjectStat stat(String bucketName, String objectKey) throws IOException {
+        try {
+            ObjectMetadata metadata = ossClient.getObjectMetadata(bucketName, objectKey);
+            return new ObjectStat(
+                    metadata.getContentLength(),
+                    metadata.getContentType(),
+                    metadata.getETag()
+            );
+        } catch (Exception e) {
+            throw new IOException("OSS stat failed", e);
+        }
     }
 
     @Override
@@ -119,7 +221,13 @@ public class OssChainStorage extends AbstractChainStorage implements ChainStorag
 
             // 获取源文件大小并同步数据库记录，返回 bizId
             ObjectMetadata metadata = ossClient.getObjectMetadata(bucketName, sourceKey);
-            return saveFileRecord(bucketName, targetKey, metadata.getContentLength());
+            return saveFileRecord(
+                    bucketName,
+                    targetKey,
+                    bucketName + "/" + targetKey,
+                    metadata.getContentLength(),
+                    metadata.getContentType()
+            ).getBizId();
         } catch (Exception e) {
             throw new IOException("OSS copy failed", e);
         }
@@ -239,6 +347,9 @@ public class OssChainStorage extends AbstractChainStorage implements ChainStorag
 
     @PreDestroy
     public void destroy() {
+        if (presignClient != null && presignClient != ossClient) {
+            presignClient.shutdown();
+        }
         if (ossClient != null) {
             ossClient.shutdown();
         }

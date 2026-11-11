@@ -7,14 +7,12 @@ import lombok.Data;
 import java.util.Optional;
 
 /**
- * 基于服务名、桶名和对象键查询文件元数据。
+ * 基于桶名和对象键查询文件元数据。
  */
 public interface SysFileObjectRepository extends BaseRepository<SysFile> {
 
     @Data
     class Query extends DslQuery<SysFile> {
-
-        private String serviceName;
 
         private String bucketName;
 
@@ -22,27 +20,17 @@ public interface SysFileObjectRepository extends BaseRepository<SysFile> {
 
     }
 
-    default Optional<SysFile> findByBucketNameAndObjectKey(
-            String serviceName,
-            String bucketName,
-            String objectKey
-    ) {
+    default Optional<SysFile> findByBucketNameAndObjectKey(String bucketName, String objectKey) {
 
         return load(new Query()
-                .setServiceName(serviceName)
                 .setBucketName(bucketName)
                 .setObjectKey(objectKey));
     }
 
-    default Optional<SysFile> findByBucketNameAndObjectKeyForUpdate(
-            String serviceName,
-            String bucketName,
-            String objectKey
-    ) {
+    default Optional<SysFile> findByBucketNameAndObjectKeyForUpdate(String bucketName, String objectKey) {
 
         return loadForUpdate(new Query()
-                .setServiceName(serviceName)
                 .setBucketName(bucketName)
                 .setObjectKey(objectKey));
-}
+    }
 }

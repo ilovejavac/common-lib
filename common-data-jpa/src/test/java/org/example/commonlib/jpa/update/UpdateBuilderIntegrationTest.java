@@ -4,16 +4,24 @@ import com.dev.lib.entity.dsl.Condition;
 import com.dev.lib.entity.dsl.DslQuery;
 import com.dev.lib.jpa.entity.BaseRepository;
 import com.dev.lib.jpa.entity.JpaEntity;
+import com.dev.lib.jpa.entity.RepositoryUtils;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Table;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.EntityManagerHolder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 class UpdateBuilderIntegrationTest {
 
@@ -29,6 +37,42 @@ class UpdateBuilderIntegrationTest {
                     "spring.jpa.show-sql=true",
                     "spring.application.name=update-builder-test"
             );
+
+    @Test
+    void updateShouldStartTransactionWhenEntityManagerIsBoundWithoutTransaction() {
+
+        contextRunner.run(context -> {
+            UpdateItemRepo repository = context.getBean(UpdateItemRepo.class);
+            UpdateItem item = repository.save(item("bound-without-transaction", "init"));
+            EntityManagerFactory factory = RepositoryUtils.unwrap(repository).getEntityManagerFactory();
+            EntityManager entityManager = factory.createEntityManager();
+            TransactionSynchronizationManager.bindResource(factory, new EntityManagerHolder(entityManager));
+            try {
+                assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+                assertThat(repository.update().set(UpdateItem::getStatus, "changed")
+                        .where(new UpdateItemQuery().setBizId(item.getBizId())).execute()).isEqualTo(1);
+                assertThat(queryStatus(context.getBean(JdbcTemplate.class), item.getId())).isEqualTo("changed");
+            } finally {
+                TransactionSynchronizationManager.unbindResource(factory);
+                entityManager.close();
+            }
+        });
+    }
+
+    @Test
+    void updateShouldReuseTheValidatedBusinessPredicate() {
+
+        contextRunner.run(context -> {
+            UpdateItemRepo repository = context.getBean(UpdateItemRepo.class);
+            UpdateItem item = repository.save(item("resolve-once", "init"));
+            UpdateItemQuery query = spy(new UpdateItemQuery().setBizId(item.getBizId()));
+
+            assertThat(repository.update().set(UpdateItem::getStatus, "changed").where(query).execute())
+                    .isEqualTo(1);
+            assertThat(queryStatus(context.getBean(JdbcTemplate.class), item.getId())).isEqualTo("changed");
+            verify(query, times(1)).getExternalFields();
+        });
+    }
 
     @Test
     void updateShouldAtomicallyChangeOnlyMatchingActiveRows() {

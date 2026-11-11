@@ -44,6 +44,18 @@ public final class RepositoryPredicateSupport {
             BooleanExpression... expressions
     ) {
 
+        return buildScopedPredicate(pathBuilder, path, deletedPath, context, toPredicate(dslQuery, expressions));
+    }
+
+    /** Reuse the business predicate for validation, bounds and execution; scope is never a business condition. */
+    public static <T extends JpaEntity> Predicate buildScopedPredicate(
+            PathBuilder<T> pathBuilder,
+            EntityPath<T> path,
+            NumberPath<Long> deletedPath,
+            QueryContext context,
+            Predicate businessPredicate
+    ) {
+
         BooleanBuilder builder = new BooleanBuilder();
         switch (context.getDeletedFilter()) {
             case EXCLUDE_DELETED -> builder.and(deletedPath.eq(0L));
@@ -52,10 +64,7 @@ public final class RepositoryPredicateSupport {
             }
         }
 
-        Predicate scopedPredicate = buildPluginAndBusinessPredicate(pathBuilder, path, dslQuery, expressions);
-        if (scopedPredicate != null) {
-            builder.and(scopedPredicate);
-        }
+        builder.and(applyPlugins(pathBuilder, path, businessPredicate));
         return builder.getValue();
     }
 
@@ -66,17 +75,22 @@ public final class RepositoryPredicateSupport {
             BooleanExpression... expressions
     ) {
 
-        BooleanBuilder builder = new BooleanBuilder();
+        return applyPlugins(pathBuilder, path, toPredicate(dslQuery, expressions));
+    }
 
+    public static <T extends JpaEntity> Predicate applyPlugins(
+            PathBuilder<T> pathBuilder,
+            EntityPath<T> path,
+            Predicate businessPredicate
+    ) {
+
+        BooleanBuilder builder = new BooleanBuilder();
         BooleanExpression pluginExpr = QueryPluginChain.getInstance().apply(pathBuilder, path.getType());
         if (pluginExpr != null) {
             builder.and(pluginExpr);
         }
 
-        Predicate dsl = toPredicate(dslQuery, expressions);
-        if (dsl != null) {
-            builder.and(dsl);
-        }
+        builder.and(businessPredicate);
         return builder.getValue();
     }
 

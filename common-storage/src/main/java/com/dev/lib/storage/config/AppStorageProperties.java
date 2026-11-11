@@ -12,6 +12,8 @@ public class AppStorageProperties {
 
     private StorageType type;
 
+    private String publicEndpoint;
+
     private String allowedExtensions;
 
     private Long maxSize;
@@ -23,6 +25,8 @@ public class AppStorageProperties {
     private Minio minio;
 
     private Rustfs rustfs;
+
+    private S3 s3;
 
     public StorageType getEffectiveType() {
 
@@ -65,6 +69,12 @@ public class AppStorageProperties {
                     && hasText(rustfs.accessKey)
                     && hasText(rustfs.secretKey)
                     && hasText(rustfs.bucket);
+            case S3 -> s3 != null
+                    && hasText(s3.endpoint)
+                    && hasText(s3.accessKey)
+                    && hasText(s3.secretKey)
+                    && hasText(s3.bucket)
+                    && hasText(s3.region);
         };
     }
 
@@ -138,6 +148,25 @@ public class AppStorageProperties {
         private String secretKey;
 
         private String bucket;
+
+        private String region;
+
+    }
+
+    @Data
+    public static class S3 {
+
+        private String endpoint;
+
+        private String accessKey;
+
+        private String secretKey;
+
+        private String bucket;
+
+        private String region;
+
+        private Boolean virtualStyle;
 
     }
 

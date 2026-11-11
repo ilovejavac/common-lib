@@ -1,6 +1,9 @@
 package com.dev.lib.storage;
 
 import com.dev.lib.storage.data.SysFile;
+import com.dev.lib.storage.domain.model.ObjectStat;
+import com.dev.lib.storage.domain.model.PresignedDownload;
+import com.dev.lib.storage.domain.model.PresignedUpload;
 import com.dev.lib.storage.domain.service.chain.ChainStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +48,17 @@ import java.util.Collection;
  *
  * // 获取预签名 URL
  * String url = Storage.bucket("my-bucket").object("path/to/file.txt").presignedUrl(3600);
+ *
+ * // 获取客户端直传请求
+ * PresignedUpload upload = Storage.bucket("my-bucket").object("path/to/file.txt")
+ *         .presignedUploadUrl(600, "text/plain");
+ *
+ * // 获取客户端直连下载请求
+ * PresignedDownload download = Storage.bucket("my-bucket").object("path/to/file.txt")
+ *         .presignedDownloadUrl(600);
+ *
+ * // 上传完成后确认元数据
+ * SysFile file = Storage.bucket("my-bucket").object("path/to/file.txt").completeUpload();
  *
  * // 删除文件
  * Storage.bucket("my-bucket").object("path/to/file.txt").delete();
@@ -292,6 +306,26 @@ public class Storage implements InitializingBean {
         public String presignedUrl(int expireSeconds) {
             log.debug("Generating presigned URL for bucket: {}, key: {}, expire: {}s", bucketName, objectKey, expireSeconds);
             return instance.chainStorageService.getPresignedUrl(bucketName, objectKey, expireSeconds);
+        }
+
+        public PresignedUpload presignedUploadUrl(int expireSeconds, String contentType) {
+            log.debug("Generating presigned upload for bucket: {}, key: {}, expire: {}s", bucketName, objectKey, expireSeconds);
+            return instance.chainStorageService.presignUpload(bucketName, objectKey, expireSeconds, contentType);
+        }
+
+        public PresignedDownload presignedDownloadUrl(int expireSeconds) {
+            log.debug("Generating presigned download for bucket: {}, key: {}, expire: {}s", bucketName, objectKey, expireSeconds);
+            return instance.chainStorageService.presignDownload(bucketName, objectKey, expireSeconds);
+        }
+
+        public ObjectStat stat() throws java.io.IOException {
+            log.debug("Reading object metadata for bucket: {}, key: {}", bucketName, objectKey);
+            return instance.chainStorageService.stat(bucketName, objectKey);
+        }
+
+        public SysFile completeUpload() throws java.io.IOException {
+            log.debug("Completing upload for bucket: {}, key: {}", bucketName, objectKey);
+            return instance.chainStorageService.completeUpload(bucketName, objectKey);
         }
 
         /**

@@ -4,7 +4,6 @@ import com.dev.lib.entity.dsl.DslQuery;
 import com.dev.lib.jpa.entity.BaseRepositoryImpl;
 import com.dev.lib.jpa.entity.JpaEntity;
 import com.dev.lib.jpa.entity.QueryContext;
-import com.dev.lib.jpa.entity.dsl.plugin.QueryPluginChain;
 import com.dev.lib.jpa.entity.query.RepositoryPredicateSupport;
 import com.dev.lib.security.util.SecurityContextHolder;
 import com.querydsl.core.BooleanBuilder;
@@ -19,6 +18,8 @@ import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.JPQLSubQuery;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
+import org.hibernate.FlushMode;
+import org.hibernate.Session;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
@@ -61,23 +62,7 @@ public final class CascadeSoftDeleteSupport {
             return 0L;
         }
 
-        Predicate condition = activeCondition(
-                repository,
-                RepositoryPredicateSupport.buildPluginAndBusinessPredicate(
-                        repository.getPathBuilder(),
-                        repository.getPath(),
-                        dslQuery,
-                        expressions
-                )
-        );
-        cascadeSoftDeleteChildren(
-                repository,
-                repository.getEntityClass(),
-                repository.getPathBuilder(),
-                condition,
-                new HashSet<>()
-        );
-        return executeSoftDeleteUpdate(repository, condition);
+        return deleteScoped(repository, businessPredicate);
     }
 
     public static <T extends JpaEntity> void deleteEntity(BaseRepositoryImpl<T> repository, T entity) {
@@ -86,15 +71,35 @@ public final class CascadeSoftDeleteSupport {
         if (identity == null) {
             return;
         }
-        Predicate condition = activeCondition(repository, scopedCondition(repository, identity));
-        cascadeSoftDeleteChildren(
-                repository,
-                repository.getEntityClass(),
-                repository.getPathBuilder(),
-                condition,
-                new HashSet<>()
-        );
-        executeSoftDeleteUpdate(repository, condition);
+        deleteScoped(repository, identity);
+    }
+
+    private static <T extends JpaEntity> long deleteScoped(BaseRepositoryImpl<T> repository, Predicate businessPredicate) {
+
+        Predicate condition = activeCondition(repository.getPathBuilder(), RepositoryPredicateSupport.applyPlugins(
+                repository.getPathBuilder(), repository.getPath(), businessPredicate
+        ));
+        // Flush pending changes before bulk SQL, then avoid repeating dirty checks for every cascade node.
+        repository.getEntityManager().flush();
+        Session session = repository.getEntityManager().unwrap(Session.class);
+        FlushMode originalFlushMode = session.getHibernateFlushMode();
+        session.setHibernateFlushMode(FlushMode.COMMIT);
+        try {
+            long childrenAffected = cascadeSoftDeleteChildren(
+                    repository,
+                    repository.getEntityClass(),
+                    repository.getPathBuilder(),
+                    condition,
+                    new HashSet<>()
+            );
+            long affected = executeSoftDeleteUpdate(repository, repository.getPath(), repository.getPathBuilder(), condition);
+            if (affected > 0 || childrenAffected > 0) {
+                repository.getEntityManager().clear();
+            }
+            return affected;
+        } finally {
+            session.setHibernateFlushMode(originalFlushMode);
+        }
     }
 
     private static <T extends JpaEntity> BooleanExpression identityCondition(BaseRepositoryImpl<T> repository, T entity) {
@@ -112,28 +117,6 @@ public final class CascadeSoftDeleteSupport {
         return null;
     }
 
-    private static <T extends JpaEntity> Predicate activeCondition(BaseRepositoryImpl<T> repository, Predicate condition) {
-
-        return activeCondition(repository.getPathBuilder(), condition);
-    }
-
-    private static <T extends JpaEntity> Predicate scopedCondition(BaseRepositoryImpl<T> repository, BooleanExpression expression) {
-
-        BooleanExpression pluginExpr = QueryPluginChain.getInstance().apply(
-                repository.getPathBuilder(),
-                repository.getEntityClass()
-        );
-        if (pluginExpr == null) {
-            return expression;
-        }
-        return RepositoryPredicateSupport.buildPluginAndBusinessPredicate(
-                repository.getPathBuilder(),
-                repository.getPath(),
-                null,
-                expression
-        );
-    }
-
     private static Predicate activeCondition(PathBuilder<?> pathBuilder, Predicate condition) {
 
         BooleanBuilder where = new BooleanBuilder(pathBuilder.getNumber("deleted", Long.class).eq(0L));
@@ -143,28 +126,17 @@ public final class CascadeSoftDeleteSupport {
         return where;
     }
 
-    private static <T extends JpaEntity> long executeSoftDeleteUpdate(BaseRepositoryImpl<T> repository, Predicate condition) {
-
-        return executeSoftDeleteUpdate(repository, repository.getPath(), repository.getPathBuilder(), condition);
-    }
-
     private static long executeSoftDeleteUpdate(BaseRepositoryImpl<?> repository, EntityPath<?> path, PathBuilder<?> pathBuilder, Predicate condition) {
 
-        long affected = repository.getQueryFactory().update(path)
+        return repository.getQueryFactory().update(path)
                 .set(pathBuilder.getNumber("deleted", Long.class), pathBuilder.getNumber("id", Long.class))
                 .set(pathBuilder.getDateTime("updatedAt", java.time.LocalDateTime.class), java.time.LocalDateTime.now())
                 .set(pathBuilder.getNumber("modifierId", Long.class), SecurityContextHolder.getUserId())
                 .where(condition)
                 .execute();
-
-        if (affected > 0) {
-            repository.getEntityManager().flush();
-            repository.getEntityManager().clear();
-        }
-        return affected;
     }
 
-    private static void cascadeSoftDeleteChildren(
+    private static long cascadeSoftDeleteChildren(
             BaseRepositoryImpl<?> repository,
             Class<?> sourceClass,
             PathBuilder<?> sourcePath,
@@ -173,9 +145,10 @@ public final class CascadeSoftDeleteSupport {
     ) {
 
         if (!JpaEntity.class.isAssignableFrom(sourceClass) || !visiting.add(sourceClass)) {
-            return;
+            return 0L;
         }
 
+        long affected = 0L;
         try {
             for (Field field : CascadeFieldResolver.getCascadeFields(sourceClass)) {
                 Class<?> targetClass = resolveTargetEntity(field);
@@ -196,12 +169,13 @@ public final class CascadeSoftDeleteSupport {
                 }
 
                 Predicate targetPredicate = activeCondition(targetPath, targetRelationPredicate);
-                cascadeSoftDeleteChildren(repository, targetClass, targetPath, targetPredicate, visiting);
-                executeSoftDeleteUpdate(repository, targetPath, targetPath, targetPredicate);
+                affected += cascadeSoftDeleteChildren(repository, targetClass, targetPath, targetPredicate, visiting);
+                affected += executeSoftDeleteUpdate(repository, targetPath, targetPath, targetPredicate);
             }
         } finally {
             visiting.remove(sourceClass);
         }
+        return affected;
     }
 
     private static Predicate buildCascadeTargetPredicate(

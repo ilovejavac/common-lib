@@ -12,11 +12,7 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "sys_storage_file",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"serviceName", "bucketName", "objectKey"}),
-        indexes = {
-                @Index(name = "idx_service_name", columnList = "serviceName"),
-                @Index(name = "idx_service_bucket_object", columnList = "serviceName,bucketName,objectKey")
-        })
+        uniqueConstraints = @UniqueConstraint(columnNames = {"bucketName", "objectKey"}))
 @Getter
 @Setter
 @AutoMappers({
@@ -45,9 +41,6 @@ public class SysFile extends JpaEntity {
     private StorageType storageType;     // 存储类型
 
     private String category;        // 分类(avatar/document/image)
-
-    @Column(length = 128)
-    private String serviceName;     // 服务归属（默认 spring.application.name）
 
     @Column(nullable = false, length = 128)
     private String bucketName;      // 存储桶名称
