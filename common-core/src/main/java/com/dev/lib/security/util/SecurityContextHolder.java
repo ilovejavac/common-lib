@@ -1,9 +1,8 @@
 package com.dev.lib.security.util;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
+import com.dev.lib.domain.AggregateRoot;
+
+import java.util.*;
 
 public class SecurityContextHolder {
 
@@ -14,6 +13,24 @@ public class SecurityContextHolder {
 	}
 
 	// ===== 基础方法 =====
+
+	public static boolean isOwner(AggregateRoot ar) {
+
+		return isOwner(ar.getCreatorId());
+	}
+
+	public static boolean isOwner(Long userId) {
+
+		if (isSuperAdmin()) {
+			return true;
+		}
+
+		if (userId == null) {
+			return false;
+		}
+
+		return Objects.equals(getUserId(), userId);
+	}
 
 	public static void set(UserDetails context) {
 

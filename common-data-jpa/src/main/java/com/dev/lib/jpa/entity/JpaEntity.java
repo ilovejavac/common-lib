@@ -9,8 +9,8 @@ import jakarta.persistence.MappedSuperclass;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
-import org.hibernate.proxy.HibernateProxy;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.proxy.HibernateProxy;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.domain.Persistable;
 
@@ -23,68 +23,68 @@ import java.util.Objects;
 @ToString
 @MappedSuperclass
 @EntityListeners({
-        BaseEntityListener.class,
-        EncryptionListener.class,
+		BaseEntityListener.class,
+		EncryptionListener.class,
 })
 public abstract class JpaEntity extends CoreEntity implements Persistable<Long> {
 
-    @Id
-    private Long id;
+	@Id
+	private Long id;
 
-    @Column(nullable = false, length = 15, unique = true, updatable = false)
-    private String bizId;
+	@Column(nullable = false, length = 15, unique = true, updatable = false)
+	private String bizId;
 
-    @Column(nullable = false)
-    private Long deleted;
+	@Column(nullable = false)
+	private Long deleted;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+	@Column(nullable = false, updatable = false)
+	private LocalDateTime createdAt;
 
-    @Column(nullable = false)
-    private LocalDateTime updatedAt;
+	@Column(nullable = false)
+	private LocalDateTime updatedAt;
 
-    @Column(updatable = false)
-    private Long creatorId;
+	@Column(updatable = false)
+	private Long creatorId;
 
-    private Long modifierId;
+	private Long modifierId;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "text")
-    private Map<String, Object> attributes;
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(columnDefinition = "json")
+	private Map<String, Object> attributes;
 
-    @Override
-    public boolean isNew() {
+	@Override
+	public boolean isNew() {
 
-        return createdAt == null;
-    }
+		return createdAt == null;
+	}
 
-    @Override
-    public final boolean equals(Object other) {
+	@Override
+	public final boolean equals(Object other) {
 
-        if (this == other) {
-            return true;
-        }
-        if (other == null || effectiveClass(this) != effectiveClass(other)) {
-            return false;
-        }
-        JpaEntity that = (JpaEntity) other;
-        Long thisId = getId();
-        return thisId != null && Objects.equals(thisId, that.getId());
-    }
+		if (this == other) {
+			return true;
+		}
+		if (other == null || effectiveClass(this) != effectiveClass(other)) {
+			return false;
+		}
+		JpaEntity that   = (JpaEntity) other;
+		Long      thisId = getId();
+		return thisId != null && Objects.equals(thisId, that.getId());
+	}
 
-    @Override
-    public final int hashCode() {
+	@Override
+	public final int hashCode() {
 
-        Long id = getId();
-        return 31 * effectiveClass(this).hashCode() + (id == null ? 0 : id.hashCode());
-    }
+		Long id = getId();
+		return 31 * effectiveClass(this).hashCode() + (id == null ? 0 : id.hashCode());
+	}
 
-    private static Class<?> effectiveClass(Object entity) {
+	private static Class<?> effectiveClass(Object entity) {
 
-        if (entity instanceof HibernateProxy proxy) {
-            return proxy.getHibernateLazyInitializer().getPersistentClass();
-        }
-        return entity.getClass();
-    }
+		if (entity instanceof HibernateProxy proxy) {
+			return proxy.getHibernateLazyInitializer().getPersistentClass();
+		}
+		return entity.getClass();
+	}
 
 }

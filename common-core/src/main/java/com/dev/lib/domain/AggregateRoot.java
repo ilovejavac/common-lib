@@ -1,6 +1,9 @@
 package com.dev.lib.domain;
 
+import com.dev.lib.security.util.SecurityContextHolder;
+import com.dev.lib.web.AccessDeniedException;
 import com.dev.lib.web.BaseVO;
+import com.dev.lib.web.model.CodeEnums;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -13,30 +16,49 @@ import java.util.List;
 @EqualsAndHashCode
 public abstract class AggregateRoot extends BaseVO {
 
-    @Getter
-    @Setter
-    private Long id;
+	@Getter
+	@Setter
+	private Long id = -1L;
 
-    private final List<DomainEvent> domainEvents = new ArrayList<>();
+	private final List<DomainEvent> domainEvents = new ArrayList<>();
 
-    Collection<DomainEvent> domainEvents() {
+	Collection<DomainEvent> domainEvents() {
 
-        return domainEvents;
-    }
+		return domainEvents;
+	}
 
-    protected void registerEvent(DomainEvent... events) {
+	protected void registerEvent(DomainEvent... events) {
 
-        this.domainEvents.addAll(Arrays.asList(events));
-    }
+		this.domainEvents.addAll(Arrays.asList(events));
+	}
 
-    void clearDomainEvents() {
+	void clearDomainEvents() {
 
-        this.domainEvents.clear();
-    }
+		this.domainEvents.clear();
+	}
 
-    public void emit() {
+	public void emit() {
 
-        DomainEventPublisher.publishAndClear(this);
-    }
+		DomainEventPublisher.publishAndClear(this);
+	}
+
+	public boolean isOwner() {
+
+		return SecurityContextHolder.isOwner(this);
+	}
+
+	public void requireOwner(CodeEnums ce) {
+
+		if (!isOwner()) {
+			throw new AccessDeniedException(ce.getMessage());
+		}
+	}
+
+	public void requireOwner() {
+
+		if (!isOwner()) {
+			throw new AccessDeniedException();
+		}
+	}
 
 }

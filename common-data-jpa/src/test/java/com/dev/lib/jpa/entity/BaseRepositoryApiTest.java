@@ -2,6 +2,7 @@ package com.dev.lib.jpa.entity;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.CrudRepository;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -13,8 +14,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BaseRepositoryApiTest {
 
     @Test
-    void shouldExposeOnlyExplicitRepositoryOperations() {
+    void shouldExposeCrudAndScopedRepositoryOperations() {
 
+        assertThat(CrudRepository.class.isAssignableFrom(BaseRepository.class)).isTrue();
         assertThat(JpaRepository.class.isAssignableFrom(BaseRepository.class)).isFalse();
 
         Set<String> methodNames = Arrays.stream(BaseRepository.class.getMethods())
@@ -25,6 +27,14 @@ class BaseRepositoryApiTest {
                 "save",
                 "saveAll",
                 "delete",
+                "deleteAll",
+                "deleteAllById",
+                "deleteById",
+                "findAll",
+                "findAllById",
+                "findById",
+                "existsById",
+                "ref",
                 "load",
                 "loads",
                 "page",
@@ -44,7 +54,7 @@ class BaseRepositoryApiTest {
                 .hasSize(2);
         assertThat(Arrays.stream(BaseRepository.class.getMethods())
                 .filter(method -> method.getName().equals("delete")))
-                .hasSize(4);
+                .hasSize(5);
         assertThat(Arrays.stream(BaseRepository.class.getMethods())
                 .filter(method -> method.getName().equals("count")))
                 .hasSize(4);

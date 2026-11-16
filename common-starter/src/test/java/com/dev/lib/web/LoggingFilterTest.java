@@ -22,12 +22,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LoggingFilterTest {
 
     private Logger loggingFilterLogger;
+    private Level originalLevel;
     private ListAppender<ILoggingEvent> appender;
 
     @BeforeEach
     void setUp() {
 
         loggingFilterLogger = (Logger) LoggerFactory.getLogger(LoggingFilter.class);
+        originalLevel = loggingFilterLogger.getLevel();
+        loggingFilterLogger.setLevel(Level.DEBUG);
         appender = new ListAppender<>();
         appender.start();
         loggingFilterLogger.addAppender(appender);
@@ -37,6 +40,7 @@ class LoggingFilterTest {
     void tearDown() {
 
         loggingFilterLogger.detachAppender(appender);
+        loggingFilterLogger.setLevel(originalLevel);
         appender.stop();
     }
 
@@ -81,7 +85,7 @@ class LoggingFilterTest {
     private String completedLog() {
 
         return appender.list.stream()
-                .filter(event -> event.getLevel() == Level.INFO)
+                .filter(event -> event.getLevel() == Level.DEBUG)
                 .filter(event -> "Request completed".equals(event.getFormattedMessage()))
                 .map(event -> {
                     StringBuilder value = new StringBuilder(event.getFormattedMessage());

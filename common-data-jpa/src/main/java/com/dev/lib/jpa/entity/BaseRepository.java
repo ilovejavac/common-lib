@@ -1,129 +1,122 @@
 package com.dev.lib.jpa.entity;
 
+import com.dev.lib.domain.AggregateRoot;
 import com.dev.lib.entity.dsl.DslQuery;
-import com.dev.lib.jpa.Bo;
 import com.querydsl.core.types.dsl.BooleanExpression;
+import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.Page;
+import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.NoRepositoryBean;
-import org.springframework.data.repository.Repository;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
 @NoRepositoryBean
-public interface BaseRepository<T extends JpaEntity> extends Repository<T, Long> {
+public interface BaseRepository<T extends JpaEntity> extends CrudRepository<T, Long> {
 
-    default QueryBuilder<T> lockForUpdate() {
+	default QueryBuilder<T> lockForUpdate() {
 
-        return new QueryBuilder<>(RepositoryUtils.unwrap(this)).lockForUpdate();
-    }
+		return new QueryBuilder<>(RepositoryUtils.unwrap(this)).lockForUpdate();
+	}
 
-    default QueryBuilder<T> lockForShare() {
+	default QueryBuilder<T> lockForShare() {
 
-        return new QueryBuilder<>(RepositoryUtils.unwrap(this)).lockForShare();
-    }
+		return new QueryBuilder<>(RepositoryUtils.unwrap(this)).lockForShare();
+	}
 
-    default QueryBuilder<T> withDeleted() {
+	default QueryBuilder<T> withDeleted() {
 
-        return new QueryBuilder<>(RepositoryUtils.unwrap(this)).withDeleted();
-    }
+		return new QueryBuilder<>(RepositoryUtils.unwrap(this)).withDeleted();
+	}
 
-    default QueryBuilder<T> onlyDeleted() {
+	default QueryBuilder<T> onlyDeleted() {
 
-        return new QueryBuilder<>(RepositoryUtils.unwrap(this)).onlyDeleted();
-    }
+		return new QueryBuilder<>(RepositoryUtils.unwrap(this)).onlyDeleted();
+	}
 
-    default PhysicalDeleteRepository<T> physicalDelete() {
+	default PhysicalDeleteRepository<T> physicalDelete() {
 
-        return new PhysicalDeleteRepository<>(RepositoryUtils.unwrap(this));
-    }
+		return new PhysicalDeleteRepository<>(RepositoryUtils.unwrap(this));
+	}
 
-    <S extends T> S save(S entity);
+	<S extends T> @NonNull S save(@NonNull S entity);
 
-    default T save(Bo<T> bo) {
+	<S extends T> @NonNull List<S> saveAll(@NonNull Iterable<S> entities);
 
-        T po = save(bo.getEntity());
-        bo.emit();
-        return po;
-    }
+	void delete(@NonNull T entity);
 
-    <S extends T> List<S> saveAll(Iterable<S> entities);
+	T ref(Long id);
 
-    default List<T> saveAll(Collection<? extends Bo<T>> bos) {
+	default void delete(AggregateRoot root) {
 
-        return saveAll(bos.stream().map(Bo::getEntity).toList());
-    }
+		if (root.getId() == null) {
+			return;
+		}
+		delete(ref(root.getId()));
+	}
 
-    void delete(T entity);
+	Optional<T> load(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default void delete(Bo<T> bo) {
+	default Optional<T> load(BooleanExpression... expressions) {
 
-        bo.takeif(this::delete);
-        bo.emit();
-    }
+		return load(null, expressions);
+	}
 
-    Optional<T> load(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	List<T> loads(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default Optional<T> load(BooleanExpression... expressions) {
+	default List<T> loads(BooleanExpression... expressions) {
 
-        return load((DslQuery<T>) null, expressions);
-    }
+		return loads(null, expressions);
+	}
 
-    List<T> loads(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	Page<T> page(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default List<T> loads(BooleanExpression... expressions) {
+	default long count() {
 
-        return loads(null, expressions);
-    }
+		return count(null, new BooleanExpression[0]);
+	}
 
-    Page<T> page(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	default long count(DslQuery<T> dslQuery) {
 
-    default long count() {
+		return count(dslQuery, new BooleanExpression[0]);
+	}
 
-        return count((DslQuery<T>) null, new BooleanExpression[0]);
-    }
+	long count(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default long count(DslQuery<T> dslQuery) {
+	default long count(BooleanExpression... expressions) {
 
-        return count(dslQuery, new BooleanExpression[0]);
-    }
+		return count(null, expressions);
+	}
 
-    long count(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	boolean exists(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default long count(BooleanExpression... expressions) {
+	default boolean exists(BooleanExpression... expressions) {
 
-        return count((DslQuery<T>) null, expressions);
-    }
+		return exists(null, expressions);
+	}
 
-    boolean exists(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	Stream<T> stream(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default boolean exists(BooleanExpression... expressions) {
+	default Stream<T> stream(BooleanExpression... expressions) {
 
-        return exists(null, expressions);
-    }
+		return stream(null, expressions);
+	}
 
-    Stream<T> stream(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	long delete(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default Stream<T> stream(BooleanExpression... expressions) {
+	default long delete(BooleanExpression... expressions) {
 
-        return stream(null, expressions);
-    }
+		return delete(null, expressions);
+	}
 
-    long delete(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	Optional<T> loadForUpdate(DslQuery<T> dslQuery, BooleanExpression... expressions);
 
-    default long delete(BooleanExpression... expressions) {
+	default Optional<T> loadForUpdate(BooleanExpression... expressions) {
 
-        return delete((DslQuery<T>) null, expressions);
-    }
+		return loadForUpdate(null, expressions);
+	}
 
-    Optional<T> loadForUpdate(DslQuery<T> dslQuery, BooleanExpression... expressions);
+	UpdateBuilder<T> update();
 
-    default Optional<T> loadForUpdate(BooleanExpression... expressions) {
-
-        return loadForUpdate((DslQuery<T>) null, expressions);
-    }
-
-    UpdateBuilder<T> update();
 }

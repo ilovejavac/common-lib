@@ -14,7 +14,7 @@
 
     <groupId>io.github.ilovejavac</groupId>
     <artifactId>common-lib</artifactId>
-    <version>1.8.2</version>
+    <version>1.8.3</version>
     <packaging>pom</packaging>
 
     <name>common-lib</name>
@@ -48,9 +48,7 @@
         <module>common-starter</module>
         <module>common-core</module>
         <module>common-data-jpa</module>
-        <module>common-data-datalake</module>
         <module>common-dict</module>
-        <module>common-schedule</module>
         <module>common-storage</module>
         <module>common-cache</module>
         <module>common-excel</module>
@@ -69,9 +67,7 @@
         <module>common-mq-rabbit</module>
         <module>common-mq-kafka</module>
         <module>common-mq-rocketmq</module>
-        <module>common-user</module>
         <module>common-aksk</module>
-        <module>common-cloud-gateway</module>
     </modules>
 
     <properties>
@@ -82,7 +78,7 @@
 
         <!-- Internal coordinates -->
         <lib.groupId>io.github.ilovejavac</lib.groupId>
-        <lib.version>1.8.2</lib.version>
+        <lib.version>1.8.3</lib.version>
 
         <!-- Spring ecosystem -->
         <spring-boot.version>4.1.1</spring-boot.version>
@@ -471,11 +467,6 @@
             </dependency>
             <dependency>
                 <groupId>io.github.ilovejavac</groupId>
-                <artifactId>common-data-datalake</artifactId>
-                <version>${lib.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.ilovejavac</groupId>
                 <artifactId>common-data-jpa-tenant</artifactId>
                 <version>${lib.version}</version>
             </dependency>
@@ -492,11 +483,6 @@
             <dependency>
                 <groupId>io.github.ilovejavac</groupId>
                 <artifactId>common-dict</artifactId>
-                <version>${lib.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.ilovejavac</groupId>
-                <artifactId>common-schedule</artifactId>
                 <version>${lib.version}</version>
             </dependency>
             <dependency>
@@ -571,17 +557,7 @@
             </dependency>
             <dependency>
                 <groupId>io.github.ilovejavac</groupId>
-                <artifactId>common-user</artifactId>
-                <version>${lib.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.ilovejavac</groupId>
                 <artifactId>common-aksk</artifactId>
-                <version>${lib.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.ilovejavac</groupId>
-                <artifactId>common-cloud-gateway</artifactId>
                 <version>${lib.version}</version>
             </dependency>
         </dependencies>
@@ -653,56 +629,11 @@
 
     <repositories>
         <repository>
-            <id>spring-milestones</id>
-            <name>Spring Milestones</name>
-            <url>https://repo.spring.io/milestone</url>
-            <releases>
-                <enabled>true</enabled>
-            </releases>
-            <snapshots>
-                <enabled>false</enabled>
-            </snapshots>
-        </repository>
-        <repository>
-            <id>aliyun-central</id>
-            <name>Aliyun Central</name>
-            <url>https://maven.aliyun.com/repository/central</url>
-            <releases>
-                <enabled>true</enabled>
-            </releases>
-            <snapshots>
-                <enabled>false</enabled>
-            </snapshots>
-        </repository>
-        <repository>
-            <id>aliyun-spring</id>
-            <name>Aliyun Spring</name>
-            <url>https://maven.aliyun.com/repository/spring</url>
-        </repository>
-        <repository>
             <id>aliyun-public</id>
             <name>Aliyun Public</name>
             <url>https://maven.aliyun.com/repository/public</url>
         </repository>
     </repositories>
-
-    <pluginRepositories>
-        <pluginRepository>
-            <id>spring-milestones</id>
-            <name>Spring Milestones</name>
-            <url>https://repo.spring.io/milestone</url>
-            <releases>
-                <enabled>true</enabled>
-            </releases>
-            <snapshots>
-                <enabled>false</enabled>
-            </snapshots>
-        </pluginRepository>
-        <pluginRepository>
-            <id>aliyun-plugin</id>
-            <url>https://maven.aliyun.com/repository/central</url>
-        </pluginRepository>
-    </pluginRepositories>
 
     <build>
         <pluginManagement>
@@ -759,7 +690,7 @@
             <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
-                <version>0.7.0</version>
+                <version>0.12.0</version>
                 <extensions>true</extensions>
                 <configuration>
                     <publishingServerId>common-lib</publishingServerId>

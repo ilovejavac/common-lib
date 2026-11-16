@@ -12,38 +12,38 @@ import java.time.LocalDateTime;
 
 public class BaseEntityListener {
 
-    @PrePersist
-    public void prePersist(JpaEntity entity) {
+	@PrePersist
+	public void prePersist(JpaEntity entity) {
 
-        LocalDateTime now = LocalDateTime.now();
+		LocalDateTime now = LocalDateTime.now();
 
-        if (entity.getId() == null) {
-            entity.setId(IDWorker.nextID());
-        }
-        entity.setBizId(IntEncoder.encode36(entity.getId()));
-        entity.setDeleted(0L);
+		if (entity.getId() == null || entity.getId() <= 0L) {
+			entity.setId(IDWorker.nextID());
+		}
+		entity.setBizId(IntEncoder.encode36(entity.getId()));
+		entity.setDeleted(0L);
 
-        // 2. 设置创建时间
-        entity.setCreatedAt(now);
-        entity.setUpdatedAt(now);
+		// 2. 设置创建时间
+		entity.setCreatedAt(now);
+		entity.setUpdatedAt(now);
 
-        // 3. 设置创建人信息
-        UserDetails user = SecurityContextHolder.current();
-        entity.setCreatorId(user.getId());
-        entity.setModifierId(user.getId());
+		// 3. 设置创建人信息
+		UserDetails user = SecurityContextHolder.current();
+		entity.setCreatorId(user.getId());
+		entity.setModifierId(user.getId());
 
 //        entity.setReversion(0L);
-        entity.setAttributes(Maps.mutable.empty());
-    }
+		entity.setAttributes(Maps.mutable.empty());
+	}
 
-    @PreUpdate
-    public void preUpdate(JpaEntity entity) {
-        // 1. 更新时间
-        entity.setUpdatedAt(LocalDateTime.now());
+	@PreUpdate
+	public void preUpdate(JpaEntity entity) {
+		// 1. 更新时间
+		entity.setUpdatedAt(LocalDateTime.now());
 
-        // 2. 设置更新人信息
-        UserDetails user = SecurityContextHolder.current();
-        entity.setModifierId(user.getId());
-    }
+		// 2. 设置更新人信息
+		UserDetails user = SecurityContextHolder.current();
+		entity.setModifierId(user.getId());
+	}
 
 }

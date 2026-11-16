@@ -6,10 +6,11 @@
     <parent>
         <groupId>io.github.ilovejavac</groupId>
         <artifactId>common-lib</artifactId>
-        <version>1.8.2</version>
+        <version>1.8.3</version>
     </parent>
 
     <artifactId>common-aksk</artifactId>
+    <name>common-aksk</name>
 
     <dependencies>
         <dependency>
