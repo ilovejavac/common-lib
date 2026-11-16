@@ -14,7 +14,7 @@
 
     <groupId>io.github.ilovejavac</groupId>
     <artifactId>common-lib</artifactId>
-    <version>1.8.3</version>
+    <version>1.8.4</version>
     <packaging>pom</packaging>
 
     <name>common-lib</name>
@@ -78,7 +78,7 @@
 
         <!-- Internal coordinates -->
         <lib.groupId>io.github.ilovejavac</lib.groupId>
-        <lib.version>1.8.3</lib.version>
+        <lib.version>1.8.4</lib.version>
 
         <!-- Spring ecosystem -->
         <spring-boot.version>4.1.1</spring-boot.version>

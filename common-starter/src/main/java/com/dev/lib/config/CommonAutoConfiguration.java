@@ -5,9 +5,13 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 
 @AutoConfiguration
-@ComponentScan("com.dev.lib")
+@ComponentScan(
+        basePackages = "com.dev.lib",
+        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = I18nConfig.class)
+)
 public class CommonAutoConfiguration {
 
     @Bean

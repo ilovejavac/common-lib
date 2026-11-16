@@ -18,9 +18,11 @@ import tools.jackson.databind.SerializationConfig;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.cfg.MapperConfig;
 import tools.jackson.databind.introspect.Annotated;
 import tools.jackson.databind.introspect.AnnotatedMember;
+import tools.jackson.databind.introspect.AnnotatedParameter;
 import tools.jackson.databind.introspect.JacksonAnnotationIntrospector;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
@@ -63,10 +65,20 @@ public final class JacksonSupport {
 
     private static final JsonMapper MAPPER = createMapper();
 
+    private static final JsonMapper PERSISTENCE_MAPPER = createPersistenceMapper();
+
     private JacksonSupport() {
     }
 
     public static void customize(JsonMapper.Builder builder) {
+
+        customizeCommon(builder);
+        builder.changeDefaultPropertyInclusion(inclusion ->
+                        inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
+                .addModule(commonModule());
+    }
+
+    private static void customizeCommon(JsonMapper.Builder builder) {
 
         builder
                 .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
@@ -77,14 +89,27 @@ public final class JacksonSupport {
                 .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN)
                 .defaultTimeZone(TimeZone.getTimeZone(ZONE_ID))
                 .annotationIntrospector(new SmartMatchAnnotationIntrospector())
-                .changeDefaultPropertyInclusion(inclusion ->
-                        inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
-                .addModule(commonModule());
+                .addModule(temporalReadModule());
     }
 
     public static JsonMapper mapper() {
 
         return MAPPER;
+    }
+
+    public static JsonMapper persistenceMapper() {
+
+        return PERSISTENCE_MAPPER;
+    }
+
+    private static JsonMapper createPersistenceMapper() {
+
+        JsonMapper.Builder builder = JsonMapper.builder().findAndAddModules();
+        customizeCommon(builder);
+        return builder.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS,
+                        DateTimeFeature.WRITE_DURATIONS_AS_TIMESTAMPS,
+                        DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                .build();
     }
 
     private static JsonMapper createMapper() {
@@ -105,18 +130,21 @@ public final class JacksonSupport {
                 LocalDateTime.class,
                 DATE_TIME_FORMATTER::format
         ));
-        module.addDeserializer(LocalDateTime.class, new StringValueDeserializer<>(
-                LocalDateTime.class,
-                JacksonSupport::parseLocalDateTime
-        ));
         module.addSerializer(LocalDate.class, new FormattedSerializer<>(LocalDate.class, DATE_FORMATTER::format));
-        module.addDeserializer(LocalDate.class, new StringValueDeserializer<>(LocalDate.class, JacksonSupport::parseLocalDate));
         module.addSerializer(LocalTime.class, new FormattedSerializer<>(LocalTime.class, TIME_FORMATTER::format));
-        module.addDeserializer(LocalTime.class, new StringValueDeserializer<>(LocalTime.class, JacksonSupport::parseLocalTime));
         module.addSerializer(Instant.class, new FormattedSerializer<>(Instant.class, value ->
                 DATE_TIME_FORMATTER.format(value.atZone(ZONE_ID))));
-        module.addDeserializer(Instant.class, new StringValueDeserializer<>(Instant.class, JacksonSupport::parseInstant));
         module.setSerializerModifier(new CommonValueSerializerModifier());
+        return module;
+    }
+
+    private static SimpleModule temporalReadModule() {
+
+        SimpleModule module = new SimpleModule("common-lib-temporal-read");
+        module.addDeserializer(LocalDateTime.class, new StringValueDeserializer<>(LocalDateTime.class, JacksonSupport::parseLocalDateTime));
+        module.addDeserializer(LocalDate.class, new StringValueDeserializer<>(LocalDate.class, JacksonSupport::parseLocalDate));
+        module.addDeserializer(LocalTime.class, new StringValueDeserializer<>(LocalTime.class, JacksonSupport::parseLocalTime));
+        module.addDeserializer(Instant.class, new StringValueDeserializer<>(Instant.class, JacksonSupport::parseInstant));
         return module;
     }
 
@@ -138,7 +166,7 @@ public final class JacksonSupport {
 
     private static LocalTime parseLocalTime(String text) {
 
-        return text == null || text.isBlank() ? null : LocalTime.parse(text.trim(), TIME_FORMATTER);
+        return text == null || text.isBlank() ? null : LocalTime.parse(text.trim());
     }
 
     private static Instant parseInstant(String text) {
@@ -326,13 +354,26 @@ public final class JacksonSupport {
             Set<PropertyName> aliases = declaredAliases == null
                                         ? new LinkedHashSet<>()
                                         : new LinkedHashSet<>(declaredAliases);
-            if (annotated instanceof AnnotatedMember) {
-                String logicalName = logicalPropertyName(annotated.getName());
+            String logicalName = null;
+            if (annotated instanceof AnnotatedParameter parameter) {
+                PropertyName explicitName = config.getAnnotationIntrospector().findNameForDeserialization(config, parameter);
+                logicalName = explicitName != null && explicitName.hasSimpleName()
+                              ? explicitName.getSimpleName()
+                              : config.getAnnotationIntrospector().findImplicitPropertyName(config, parameter);
+            } else if (annotated instanceof AnnotatedMember) {
+                String memberName = annotated.getName();
+                if (memberName != null && !memberName.isBlank()) {
+                    logicalName = logicalPropertyName(memberName);
+                }
+            }
+            if (logicalName != null && !logicalName.isBlank()) {
                 aliases.add(PropertyName.construct(logicalName));
                 aliases.add(PropertyName.construct(PropertyNamingStrategies.SNAKE_CASE.nameForField(config, null, logicalName)));
                 aliases.add(PropertyName.construct(PropertyNamingStrategies.KEBAB_CASE.nameForField(config, null, logicalName)));
             }
-            return List.copyOf(aliases);
+            return aliases.stream()
+                    .filter(alias -> alias != null && alias.hasSimpleName() && !alias.getSimpleName().isBlank())
+                    .toList();
         }
     }
 

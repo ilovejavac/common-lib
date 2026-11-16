@@ -4,15 +4,16 @@ import com.dev.lib.util.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
-import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.LocaleResolver;
 
+import java.util.List;
 import java.util.Locale;
 
-@Component
 public class HeaderLocaleResolver implements LocaleResolver {
 
     private static final Locale DEFAULT_LOCALE = Locale.SIMPLIFIED_CHINESE;
+
+    private static final List<Locale> SUPPORTED_LANGUAGES = List.of(Locale.CHINESE, Locale.ENGLISH);
 
     @Override
     @NonNull
@@ -25,8 +26,9 @@ public class HeaderLocaleResolver implements LocaleResolver {
         }
 
         try {
-            return Locale.forLanguageTag(language);  // zh-CN, en-US
-        } catch (Exception e) {
+            Locale locale = Locale.lookup(Locale.LanguageRange.parse(language), SUPPORTED_LANGUAGES);
+            return Locale.ENGLISH.equals(locale) ? Locale.US : DEFAULT_LOCALE;
+        } catch (IllegalArgumentException e) {
             return DEFAULT_LOCALE;
         }
     }

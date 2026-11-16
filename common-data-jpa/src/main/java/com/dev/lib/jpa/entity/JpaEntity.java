@@ -49,7 +49,6 @@ public abstract class JpaEntity extends CoreEntity implements Persistable<Long> 
 	private Long modifierId;
 
 	@JdbcTypeCode(SqlTypes.JSON)
-	@Column(columnDefinition = "json")
 	private Map<String, Object> attributes;
 
 	@Override

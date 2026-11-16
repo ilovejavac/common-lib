@@ -9,12 +9,8 @@ import org.hibernate.type.format.FormatMapper;
 import org.hibernate.type.format.jackson.Jackson3JsonFormatMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
-import tools.jackson.databind.json.JsonMapper;
-
-import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,20 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HibernateJsonConfigTest {
 
     @Test
-    void shouldInstallJackson3MapperUsingSpringManagedJsonMapper() throws Exception {
+    void shouldInstallJackson3MapperUsingPersistenceRules() {
 
-        JsonMapper jsonMapper = JacksonSupport.mapper();
-        Method factoryMethod = Arrays.stream(HibernateJsonConfig.class.getDeclaredMethods())
-                .filter(method -> method.getName().equals("hibernatePropertiesCustomizer"))
-                .filter(method -> Arrays.equals(method.getParameterTypes(), new Class<?>[]{JsonMapper.class}))
-                .findFirst()
-                .orElse(null);
-
-        assertThat(factoryMethod).isNotNull();
-        HibernatePropertiesCustomizer customizer = (HibernatePropertiesCustomizer) factoryMethod.invoke(
-                new HibernateJsonConfig(),
-                jsonMapper
-        );
+        HibernatePropertiesCustomizer customizer = new HibernateJsonConfig().hibernatePropertiesCustomizer();
         Map<String, Object> properties = new HashMap<>();
         customizer.customize(properties);
         Object configuredMapper = properties.get("hibernate.type.json_format_mapper");
@@ -46,16 +31,17 @@ class HibernateJsonConfigTest {
         JavaType<Payload> javaType = new PayloadJavaType();
 
         Payload payload = new Payload();
-        payload.amount = new BigDecimal("9.1");
+        payload.amount = new BigDecimal("9.123456789");
         payload.createdAt = Instant.parse("2026-03-11T04:05:06Z");
 
         String json = formatMapper.toString(payload, javaType, null);
         Payload restored = formatMapper.fromString(json, javaType, null);
 
-        assertThat(json).contains("\"amount\":9.100000");
-        assertThat(json).contains("\"createdAt\":\"2026-03-11 12:05:06\"");
-        assertThat(restored.amount).isEqualByComparingTo("9.100000");
+        assertThat(json).contains("\"amount\":9.123456789");
+        assertThat(json).contains("\"createdAt\":\"2026-03-11T04:05:06Z\"");
+        assertThat(restored.amount).isEqualByComparingTo("9.123456789");
         assertThat(restored.createdAt).isEqualTo(Instant.parse("2026-03-11T04:05:06Z"));
+        assertThat(JacksonSupport.persistenceMapper()).isNotSameAs(JacksonSupport.mapper());
     }
 
     static class Payload {

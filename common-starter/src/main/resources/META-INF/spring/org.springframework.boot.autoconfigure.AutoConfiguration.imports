@@ -1,1 +1,2 @@
 com.dev.lib.config.CommonAutoConfiguration
+com.dev.lib.config.I18nConfig

@@ -5,7 +5,12 @@ import com.dev.lib.web.sensitive.Sensitive;
 import com.dev.lib.web.sensitive.SensitiveType;
 import com.dev.lib.web.serialize.PopulateContextHolder;
 import com.dev.lib.web.serialize.PopulateField;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 
@@ -89,6 +94,50 @@ class JacksonSupportTest {
         assertThat(restored.status).isEqualTo(Status.ENABLED);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"displayName", "display_name", "display-name", "DISPLAYNAME", "DISPLAY_NAME", "DISPLAY-NAME"})
+    void shouldSmartMatchFieldNames(String propertyName) {
+
+        NamedField restored = Jsons.parse("{\"" + propertyName + "\":\"Ada\"}", NamedField.class);
+
+        assertThat(restored.displayName).isEqualTo("Ada");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"displayName", "display_name", "display-name", "DISPLAYNAME", "DISPLAY_NAME", "DISPLAY-NAME"})
+    void shouldSmartMatchSetterNames(String propertyName) {
+
+        NamedSetter restored = Jsons.parse("{\"" + propertyName + "\":\"Ada\"}", NamedSetter.class);
+
+        assertThat(restored.displayName).isEqualTo("Ada");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"displayName", "display_name", "display-name", "DISPLAY_NAME", "legacy_name"})
+    void shouldParseConstructorParametersWithDeclaredAliases(String propertyName) {
+
+        ConstructorPayload restored = Jsons.parse("{\"" + propertyName + "\":\"Ada\"}", ConstructorPayload.class);
+
+        assertThat(restored.getDisplayName()).isEqualTo("Ada");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"displayName", "display_name", "display-name", "legacy_name"})
+    void shouldIgnoreEmptyDeclaredAliases(String propertyName) {
+
+        AliasedField restored = Jsons.parse("{\"" + propertyName + "\":\"Ada\"}", AliasedField.class);
+
+        assertThat(restored.displayName).isEqualTo("Ada");
+    }
+
+    @Test
+    void shouldIgnoreBlankAliasInputNames() {
+
+        AliasedField restored = Jsons.parse("{\"\":\"empty\",\" \":\"blank\",\"\\t\":\"tab\"}", AliasedField.class);
+
+        assertThat(restored.displayName).isNull();
+    }
+
     private Payload payload() {
 
         Payload payload = new Payload();
@@ -109,6 +158,43 @@ class JacksonSupportTest {
 
             return "enabled";
         }
+    }
+
+    static class NamedField {
+
+        public String displayName;
+    }
+
+    static class NamedSetter {
+
+        private String displayName;
+
+        public void setDisplayName(String displayName) {
+
+            this.displayName = displayName;
+        }
+    }
+
+    static class ConstructorPayload {
+
+        private final String displayName;
+
+        @JsonCreator
+        ConstructorPayload(@JsonProperty("displayName") @JsonAlias({"", "legacy_name"}) String displayName) {
+
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+
+            return displayName;
+        }
+    }
+
+    static class AliasedField {
+
+        @JsonAlias({"", " ", "\t", "legacy_name"})
+        public String displayName;
     }
 
     static class Payload {
