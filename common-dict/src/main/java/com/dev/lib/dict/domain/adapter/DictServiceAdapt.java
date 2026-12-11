@@ -26,13 +26,13 @@ public class DictServiceAdapt implements DictAdapt {
 
     private final DictTypeRepository typeRepository;
 
-    private final DictTypeDTO$CreateTypeToDictTypeMapper createTypeMapper;
+    private final CreateTypeToDictTypeMapper createTypeMapper;
 
-    private final DictTypeDTO$UpdateTypeToDictTypeMapper updateTypeMapper;
+    private final UpdateTypeToDictTypeMapper updateTypeMapper;
 
-    private final DictItemDTO$CreateItemToDictItemEntityMapper createItemMapper;
+    private final CreateItemToDictItemEntityMapper createItemMapper;
 
-    private final DictItemDTO$UpdateItemToDictItemEntityMapper updateItemMapper;
+    private final UpdateItemToDictItemEntityMapper updateItemMapper;
 
     private final DictItemEntityToDictItemMapper mapper;
 

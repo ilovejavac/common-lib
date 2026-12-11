@@ -80,7 +80,7 @@ class DatabaseJsonIntegrationTest {
         assertThat(ReflectionTestUtils.getField(formatMapper, "jsonMapper"))
                 .isSameAs(JacksonSupport.persistenceMapper()).isNotSameAs(mapper);
         assertThat(factory.getProperties().get("hibernate.type.json_format_mapper")).isSameAs(formatMapper);
-        assertThat(mapper.version().toString()).isEqualTo("3.1.2");
+        assertThat(mapper.version().getMajorVersion()).isEqualTo(3);
     }
 
     @Test

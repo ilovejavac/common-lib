@@ -6,7 +6,7 @@
     <parent>
         <groupId>io.github.ilovejavac</groupId>
         <artifactId>common-lib</artifactId>
-        <version>1.8.4</version>
+        <version>1.8.5</version>
     </parent>
 
     <artifactId>common-storage</artifactId>
@@ -14,6 +14,11 @@
     <description>A common library module for Spring Boot microservices</description>
 
     <dependencies>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- MinIO -->
         <dependency>
             <groupId>io.minio</groupId>
@@ -22,6 +27,10 @@
         </dependency>
 
         <!-- 阿里云OSS -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp-jvm</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.aliyun.oss</groupId>
             <artifactId>aliyun-sdk-oss</artifactId>

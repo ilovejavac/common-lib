@@ -51,7 +51,7 @@ class JacksonWebBindingTest {
     }
 
     @Test
-    void shouldUseBootConfiguredJackson312MapperForRequestBodies() {
+    void shouldUseBootConfiguredJacksonMapperForRequestBodies() {
 
         JacksonJsonHttpMessageConverter converter = handlerAdapter.getMessageConverters().stream()
                 .filter(JacksonJsonHttpMessageConverter.class::isInstance)
@@ -59,7 +59,7 @@ class JacksonWebBindingTest {
                 .findFirst().orElseThrow();
 
         assertThat(converter.getMapper()).isSameAs(mapper);
-        assertThat(mapper.version().toString()).isEqualTo("3.1.2");
+        assertThat(mapper.version().getMajorVersion()).isEqualTo(3);
     }
 
     @ParameterizedTest

@@ -6,7 +6,7 @@
     <parent>
         <groupId>io.github.ilovejavac</groupId>
         <artifactId>common-lib</artifactId>
-        <version>1.8.4</version>
+        <version>1.8.5</version>
     </parent>
 
     <artifactId>common-data-jpa</artifactId>
@@ -37,14 +37,6 @@
             <artifactId>hibernate-community-dialects</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.dameng</groupId>
-            <artifactId>DmDialect-for-hibernate6.4</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>cn.com.kingbase</groupId>
-            <artifactId>KesDialect-for-hibernate6.0</artifactId>
-        </dependency>
-        <dependency>
             <groupId>io.github.ilovejavac</groupId>
             <artifactId>common-core</artifactId>
         </dependency>
@@ -65,31 +57,19 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+    <profiles>
+        <profile>
+            <id>vendor-jdbc-tests</id>
+            <activation><property><name>env.VENDOR_JDBC_IT</name><value>true</value></property></activation>
+            <dependencies>
+                <dependency>
+                    <groupId>com.dameng</groupId><artifactId>DmJdbcDriver11</artifactId><version>8.1.5.45</version><scope>test</scope>
+                </dependency>
+                <dependency>
+                    <groupId>cn.com.kingbase</groupId><artifactId>kingbase8</artifactId><version>8.6.1</version><scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.jetbrains.kotlin</groupId>
-                <artifactId>kotlin-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>kapt</id>
-                        <configuration>
-                            <sourceDirs combine.self="override">
-                                <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
-                            </sourceDirs>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>test-compile</id>
-                        <configuration>
-                            <sourceDirs combine.self="override">
-                                <sourceDir>${project.basedir}/src/test/kotlin</sourceDir>
-                            </sourceDirs>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
-    </build>
 </project>

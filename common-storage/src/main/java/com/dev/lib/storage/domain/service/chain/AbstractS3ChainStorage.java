@@ -9,9 +9,8 @@ import com.dev.lib.storage.domain.model.PresignedDownload;
 import com.dev.lib.storage.domain.model.PresignedUpload;
 import io.minio.BucketExistsArgs;
 import io.minio.ComposeObjectArgs;
-import io.minio.ComposeSource;
+import io.minio.SourceObject;
 import io.minio.CopyObjectArgs;
-import io.minio.CopySource;
 import io.minio.GetObjectArgs;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MakeBucketArgs;
@@ -21,7 +20,7 @@ import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.StatObjectArgs;
 import io.minio.StatObjectResponse;
-import io.minio.http.Method;
+import io.minio.Http.Method;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
@@ -101,7 +100,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(objectKey)
-                            .stream(file.getInputStream(), file.getSize(), -1)
+                            .stream(file.getInputStream(), file.getSize(), null)
                             .build()
             );
 
@@ -126,7 +125,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(objectKey)
-                            .stream(inputStream, -1, -1)
+                            .stream(inputStream, null, 10L * 1024 * 1024)
                             .build()
             );
 
@@ -249,7 +248,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                     CopyObjectArgs.builder()
                             .bucket(bucketName)
                             .object(targetKey)
-                            .source(CopySource.builder()
+                            .source(SourceObject.builder()
                                     .bucket(bucketName)
                                     .object(sourceKey)
                                     .build())
@@ -300,7 +299,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                         PutObjectArgs.builder()
                                 .bucket(bucketName)
                                 .object(objectKey)
-                                .stream(new ByteArrayInputStream(bytes), bytes.length, -1)
+                                .stream(new ByteArrayInputStream(bytes), (long) bytes.length, null)
                                 .build()
                 );
 
@@ -316,7 +315,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(tempPath)
-                            .stream(new ByteArrayInputStream(bytes), bytes.length, -1)
+                            .stream(new ByteArrayInputStream(bytes), (long) bytes.length, null)
                             .build()
             );
             minioClient.composeObject(
@@ -324,8 +323,8 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                             .bucket(bucketName)
                             .object(objectKey)
                             .sources(asList(
-                                    ComposeSource.builder().bucket(bucketName).object(objectKey).build(),
-                                    ComposeSource.builder().bucket(bucketName).object(tempPath).build()
+                                    SourceObject.builder().bucket(bucketName).object(objectKey).build(),
+                                    SourceObject.builder().bucket(bucketName).object(tempPath).build()
                             ))
                             .build()
             );
@@ -360,7 +359,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                 PutObjectArgs.builder()
                         .bucket(bucketName)
                         .object(objectKey)
-                        .stream(new ByteArrayInputStream(merged), merged.length, -1)
+                        .stream(new ByteArrayInputStream(merged), (long) merged.length, null)
                         .build()
         );
         return saveFileRecord(bucketName, objectKey, (long) merged.length);
@@ -381,7 +380,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(objectKey)
-                            .stream(new ByteArrayInputStream(bytes), bytes.length, -1)
+                            .stream(new ByteArrayInputStream(bytes), (long) bytes.length, null)
                             .build()
             );
 
@@ -427,7 +426,7 @@ public abstract class AbstractS3ChainStorage extends AbstractChainStorage
                         PutObjectArgs.builder()
                                 .bucket(bucketName)
                                 .object(objectKey)
-                                .stream(is, fileSize, -1)
+                                .stream(is, fileSize, null)
                                 .build()
                 );
             }

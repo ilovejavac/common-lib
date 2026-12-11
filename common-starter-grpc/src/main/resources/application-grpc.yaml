@@ -1,0 +1,22 @@
+spring:
+  main:
+    web-application-type: none
+  grpc:
+    server:
+      health:
+        service:
+          liveness:
+            include:
+              - livenessState
+          readiness:
+            include:
+              - readinessState
+      shutdown:
+        grace-period: 30s
+
+management:
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true

@@ -43,8 +43,8 @@ public enum JpaDialect {
 
     CLICKHOUSE(null),
     HIVE(null),
-    DM("org.hibernate.dialect.DmDialect"),
-    KINGBASE("org.hibernate.dialect.Kingbase8Dialect"),
+    DM("com.dev.lib.jpa.dialect.DmDialect"),
+    KINGBASE("com.dev.lib.jpa.dialect.KingbaseDialect"),
     HDB("org.hibernate.dialect.HANADialect");
 
     private final String defaultPlatform;

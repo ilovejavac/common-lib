@@ -3,7 +3,7 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
     <!-- ========== 变量定义 ========== -->
-    <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="/"/>
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="application"/>
     <springProperty scope="context" name="SPRING_PROFILE" source="spring.profiles.active" defaultValue="dev"/>
     <springProperty scope="context" name="LOG_PATH" source="logging.file.path" defaultValue="log"/>
 

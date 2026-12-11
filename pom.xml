@@ -8,13 +8,13 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
     <groupId>io.github.ilovejavac</groupId>
     <artifactId>common-lib</artifactId>
-    <version>1.8.4</version>
+    <version>1.8.5</version>
     <packaging>pom</packaging>
 
     <name>common-lib</name>
@@ -46,6 +46,8 @@
 
     <modules>
         <module>common-starter</module>
+        <module>common-starter-base</module>
+        <module>common-starter-grpc</module>
         <module>common-core</module>
         <module>common-data-jpa</module>
         <module>common-dict</module>
@@ -73,63 +75,51 @@
     <properties>
         <!-- Platform / toolchain -->
         <java.version>25</java.version>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
 
         <!-- Internal coordinates -->
-        <lib.groupId>io.github.ilovejavac</lib.groupId>
-        <lib.version>1.8.4</lib.version>
+        <lib.version>1.8.5</lib.version>
 
         <!-- Spring ecosystem -->
-        <spring-boot.version>4.1.1</spring-boot.version>
-        <spring-cloud.version>2025.1.3</spring-cloud.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
 
-        <tomcat.version>11.0.21</tomcat.version>
-        <jackson-bom.version>3.1.2</jackson-bom.version>
-
         <!-- Persistence / data -->
-        <mysql.version>8.2.0</mysql.version>
-        <dm.version>8.1.3.140</dm.version>
-        <jakarta.persistence.version>3.1.0</jakarta.persistence.version>
-        <openfeign-querydsl.version>7.1</openfeign-querydsl.version>
-        <opensearch.version>2.0.5</opensearch.version>
-        <opensearch-java.version>3.8.0</opensearch-java.version>
-        <dm-hibernate-dialect.version>8.1.4.93</dm-hibernate-dialect.version>
-        <kingbase-hibernate-dialect.version>2.0.1</kingbase-hibernate-dialect.version>
+        <openfeign-querydsl.version>7.8</openfeign-querydsl.version>
+        <openfeign-querydsl-jpa.version>7.8.2</openfeign-querydsl-jpa.version>
+        <opensearch.version>3.2.0</opensearch.version>
+        <opensearch-java.version>3.11.0</opensearch-java.version>
 
         <!-- Middleware / integration -->
-        <datasource-decorator.version>2.0.0</datasource-decorator.version>
+        <datasource-decorator.version>2.1.0</datasource-decorator.version>
         <dubbo.version>3.3.7</dubbo.version>
-        <jwt.version>0.12.6</jwt.version>
-        <redisson.version>3.52.0</redisson.version>
-        <rocketmq.version>2.3.5</rocketmq.version>
-        <minio.version>8.6.0</minio.version>
-        <oss.version>3.17.4</oss.version>
-        <google-adk.version>0.6.0</google-adk.version>
+        <jwt.version>0.13.0</jwt.version>
+        <redisson.version>4.8.0</redisson.version>
+        <rocketmq.version>2.3.6</rocketmq.version>
+        <minio.version>9.0.4</minio.version>
+        <oss.version>3.18.5</oss.version>
+        <aliyun-java-trace.version>0.4.2</aliyun-java-trace.version>
 
         <!-- Utilities -->
         <eclipse-collections.version>13.0.0</eclipse-collections.version>
         <fastexcel.version>1.3.0</fastexcel.version>
         <logstash-logback-encoder.version>9.0</logstash-logback-encoder.version>
-        <mapstruct-plus.version>1.5.0</mapstruct-plus.version>
+        <mapstruct-plus.version>1.5.4</mapstruct-plus.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
 
         <!-- Dependency overrides (fix version conflicts) -->
-        <zstd-jni.version>1.5.6-10</zstd-jni.version>
-        <commons-io.version>2.20.0</commons-io.version>
+        <commons-io.version>2.22.0</commons-io.version>
         <commons-compress.version>1.28.0</commons-compress.version>
         <httpclient.version>4.5.14</httpclient.version>
-        <bouncycastle.version>1.81</bouncycastle.version>
-        <javassist.version>3.30.2-GA</javassist.version>
-        <okio.version>3.6.0</okio.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
+        <javassist.version>3.33.0-GA</javassist.version>
+        <okhttp.version>5.5.1</okhttp.version>
         <failureaccess.version>1.0.3</failureaccess.version>
         <jaxb-api.version>2.3.1</jaxb-api.version>
 
         <!-- Build tooling -->
-        <maven_os_plugin_version>1.7.1</maven_os_plugin_version>
-        <maven_protobuf_plugin_version>0.6.1</maven_protobuf_plugin_version>
         <gpg.skip>true</gpg.skip>
+        <central.autoPublish>false</central.autoPublish>
 
     </properties>
 
@@ -146,24 +136,70 @@
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <configuration>
+                            <sourcepath>${project.basedir}/src/main/java${path.separator}${project.build.directory}/kaptStubs/compile</sourcepath>
+                            <excludePackageNames>error</excludePackageNames>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-compiler-plugin</artifactId>
                         <executions>
                             <execution>
                                 <id>default-compile</id>
-                                <phase>none</phase>
-                            </execution>
-                            <execution>
-                                <id>default-testCompile</id>
-                                <phase>none</phase>
-                            </execution>
-                            <execution>
-                                <id>compile-kapt-generated</id>
-                                <phase>compile</phase>
-                                <goals>
-                                    <goal>compile</goal>
-                                </goals>
                                 <configuration>
-                                    <proc>none</proc>
+                                    <annotationProcessorPaths combine.self="override">
+                                        <path>
+                                            <groupId>org.projectlombok</groupId>
+                                            <artifactId>lombok</artifactId>
+                                            <version>${lombok.version}</version>
+                                        </path>
+                                    </annotationProcessorPaths>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.6.1</version>
+                        <executions>
+                            <execution>
+                                <id>kotlin-source-root</id>
+                                <phase>generate-sources</phase>
+                                <goals><goal>add-source</goal></goals>
+                                <configuration>
+                                    <sources><source>${project.basedir}/src/main/kotlin</source></sources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.jetbrains.kotlin</groupId>
+                        <artifactId>kotlin-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>kapt</id>
+                                <phase>generate-sources</phase>
+                                <goals><goal>kapt</goal></goals>
+                                <configuration>
+                                    <sourceDirs>
+                                        <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
+                                        <sourceDir>${project.basedir}/src/main/java</sourceDir>
+                                    </sourceDirs>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>compile</id>
+                                <phase>process-sources</phase>
+                                <goals><goal>compile</goal></goals>
+                                <configuration>
+                                    <sourceDirs>
+                                        <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
+                                        <sourceDir>${project.basedir}/src/main/java</sourceDir>
+                                        <sourceDir>${project.build.directory}/generated-sources/kapt/compile</sourceDir>
+                                    </sourceDirs>
                                 </configuration>
                             </execution>
                         </executions>
@@ -173,10 +209,10 @@
         </profile>
 
         <profile>
-            <id>java-only</id>
+            <id>with-kotlin-tests</id>
             <activation>
                 <file>
-                    <missing>${basedir}/src/main/kotlin</missing>
+                    <exists>${basedir}/src/test/kotlin</exists>
                 </file>
             </activation>
             <build>
@@ -184,57 +220,106 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-compiler-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-testCompile</id>
+                                <configuration>
+                                    <annotationProcessorPaths combine.self="override">
+                                        <path>
+                                            <groupId>org.projectlombok</groupId>
+                                            <artifactId>lombok</artifactId>
+                                            <version>${lombok.version}</version>
+                                        </path>
+                                    </annotationProcessorPaths>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.jetbrains.kotlin</groupId>
+                        <artifactId>kotlin-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>test-kapt</id>
+                                <phase>generate-test-sources</phase>
+                                <goals><goal>test-kapt</goal></goals>
+                                <configuration>
+                                    <sourceDirs>
+                                        <sourceDir>${project.basedir}/src/test/kotlin</sourceDir>
+                                        <sourceDir>${project.basedir}/src/test/java</sourceDir>
+                                    </sourceDirs>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>test-compile</id>
+                                <phase>process-test-sources</phase>
+                                <goals><goal>test-compile</goal></goals>
+                                <configuration>
+                                    <sourceDirs>
+                                        <sourceDir>${project.basedir}/src/test/kotlin</sourceDir>
+                                        <sourceDir>${project.basedir}/src/test/java</sourceDir>
+                                        <sourceDir>${project.build.directory}/generated-sources/kapt/test</sourceDir>
+                                    </sourceDirs>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>with-protobuf</id>
+            <activation>
+                <file>
+                    <exists>${basedir}/src/main/proto</exists>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
                         <configuration>
-                            <proc>full</proc>
-                            <parameters>true</parameters>
-                            <annotationProcessorPaths>
-                                <path>
-                                    <groupId>org.projectlombok</groupId>
-                                    <artifactId>lombok</artifactId>
-                                    <version>${lombok.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>org.springframework.boot</groupId>
-                                    <artifactId>spring-boot-configuration-processor</artifactId>
-                                </path>
-                                <path>
-                                    <groupId>io.github.linpeilie</groupId>
-                                    <artifactId>mapstruct-plus-processor</artifactId>
-                                    <version>${mapstruct-plus.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>org.projectlombok</groupId>
-                                    <artifactId>lombok-mapstruct-binding</artifactId>
-                                    <version>${lombok-mapstruct-binding.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>io.github.openfeign.querydsl</groupId>
-                                    <artifactId>querydsl-apt</artifactId>
-                                    <version>${openfeign-querydsl.version}</version>
-                                    <classifier>jpa</classifier>
-                                </path>
-                                <path>
-                                    <groupId>io.github.openfeign.querydsl</groupId>
-                                    <artifactId>querydsl-apt</artifactId>
-                                    <classifier>general</classifier>
-                                    <version>${openfeign-querydsl.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>io.github.openfeign.querydsl</groupId>
-                                    <artifactId>querydsl-mongodb</artifactId>
-                                    <version>${openfeign-querydsl.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>jakarta.persistence</groupId>
-                                    <artifactId>jakarta.persistence-api</artifactId>
-                                    <version>${jakarta.persistence.version}</version>
-                                </path>
-                            </annotationProcessorPaths>
-                            <compilerArgs>
-                                <arg>-Amapstruct.plus.nullValuePropertyMappingStrategy=IGNORE</arg>
-                                <arg>-Amapstruct.plus.nullValueCheckStrategy=ALWAYS</arg>
-                            </compilerArgs>
+                            <sourcepath>${project.basedir}/src/main/java${path.separator}${project.build.directory}/kaptStubs/compile${path.separator}${project.build.directory}/generated-sources/protobuf</sourcepath>
                         </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>io.github.ascopes</groupId>
+                        <artifactId>protobuf-maven-plugin</artifactId>
+                        <configuration>
+                            <kotlinEnabled>true</kotlinEnabled>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>generate</id>
+                                <!-- Make generated types available to kapt in generate-sources. -->
+                                <phase>initialize</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.jetbrains.kotlin</groupId>
+                        <artifactId>kotlin-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>kapt</id>
+                                <configuration>
+                                    <sourceDirs combine.children="append">
+                                        <sourceDir>${project.build.directory}/generated-sources/protobuf</sourceDir>
+                                    </sourceDirs>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>compile</id>
+                                <phase>process-sources</phase>
+                                <goals><goal>compile</goal></goals>
+                                <configuration>
+                                    <sourceDirs combine.children="append">
+                                        <sourceDir>${project.build.directory}/generated-sources/protobuf</sourceDir>
+                                    </sourceDirs>
+                                </configuration>
+                            </execution>
+                        </executions>
                     </plugin>
                 </plugins>
             </build>
@@ -243,6 +328,20 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bc-jdk18on-bom</artifactId>
+                <version>${bouncycastle.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp-bom</artifactId>
+                <version>${okhttp.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
@@ -269,7 +368,7 @@
             <dependency>
                 <groupId>io.github.openfeign.querydsl</groupId>
                 <artifactId>querydsl-jpa</artifactId>
-                <version>${openfeign-querydsl.version}</version>
+                <version>${openfeign-querydsl-jpa.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.github.openfeign.querydsl</groupId>
@@ -341,11 +440,23 @@
                 <groupId>org.apache.rocketmq</groupId>
                 <artifactId>rocketmq-spring-boot-starter</artifactId>
                 <version>${rocketmq.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>io.opentelemetry</groupId>
+                        <artifactId>opentelemetry-exporter-prometheus</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
                 <groupId>io.minio</groupId>
                 <artifactId>minio</artifactId>
                 <version>${minio.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.squareup.okhttp3</groupId>
+                        <artifactId>okhttp</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
                 <groupId>com.aliyun.oss</groupId>
@@ -353,9 +464,14 @@
                 <version>${oss.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.google.adk</groupId>
-                <artifactId>google-adk</artifactId>
-                <version>${google-adk.version}</version>
+                <groupId>com.aliyun</groupId>
+                <artifactId>java-trace-api</artifactId>
+                <version>${aliyun-java-trace.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.aliyun</groupId>
+                <artifactId>aliyun-java-core</artifactId>
+                <version>${aliyun-java-trace.version}</version>
             </dependency>
 
             <!-- Utilities -->
@@ -380,24 +496,7 @@
                 <version>${logstash-logback-encoder.version}</version>
             </dependency>
 
-            <!-- Database dialects -->
-            <dependency>
-                <groupId>com.dameng</groupId>
-                <artifactId>DmDialect-for-hibernate6.4</artifactId>
-                <version>${dm-hibernate-dialect.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>cn.com.kingbase</groupId>
-                <artifactId>KesDialect-for-hibernate6.0</artifactId>
-                <version>${kingbase-hibernate-dialect.version}</version>
-            </dependency>
-
             <!-- Dependency version overrides -->
-            <dependency>
-                <groupId>com.github.luben</groupId>
-                <artifactId>zstd-jni</artifactId>
-                <version>${zstd-jni.version}</version>
-            </dependency>
             <dependency>
                 <groupId>commons-io</groupId>
                 <artifactId>commons-io</artifactId>
@@ -414,24 +513,9 @@
                 <version>${httpclient.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.bouncycastle</groupId>
-                <artifactId>bcprov-jdk18on</artifactId>
-                <version>${bouncycastle.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.bouncycastle</groupId>
-                <artifactId>bcpkix-jdk18on</artifactId>
-                <version>${bouncycastle.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>org.javassist</groupId>
                 <artifactId>javassist</artifactId>
                 <version>${javassist.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.squareup.okio</groupId>
-                <artifactId>okio-jvm</artifactId>
-                <version>${okio.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.google.guava</groupId>
@@ -447,7 +531,17 @@
             <!-- Internal modules -->
             <dependency>
                 <groupId>io.github.ilovejavac</groupId>
+                <artifactId>common-starter-base</artifactId>
+                <version>${lib.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.ilovejavac</groupId>
                 <artifactId>common-starter</artifactId>
+                <version>${lib.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.ilovejavac</groupId>
+                <artifactId>common-starter-grpc</artifactId>
                 <version>${lib.version}</version>
             </dependency>
             <dependency>
@@ -498,11 +592,6 @@
             <dependency>
                 <groupId>io.github.ilovejavac</groupId>
                 <artifactId>common-excel</artifactId>
-                <version>${lib.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.ilovejavac</groupId>
-                <artifactId>common-agent</artifactId>
                 <version>${lib.version}</version>
             </dependency>
             <dependency>
@@ -627,23 +716,31 @@
         </dependency>
     </dependencies>
 
-    <repositories>
-        <repository>
-            <id>aliyun-public</id>
-            <name>Aliyun Public</name>
-            <url>https://maven.aliyun.com/repository/public</url>
-        </repository>
-    </repositories>
-
     <build>
         <pluginManagement>
             <plugins>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <id>empty-javadoc-jar</id>
+                            <phase>none</phase>
+                            <goals><goal>jar</goal></goals>
+                            <configuration>
+                                <classifier>javadoc</classifier>
+                                <classesDirectory>${project.build.directory}/empty-javadoc</classesDirectory>
+                                <skipIfEmpty>false</skipIfEmpty>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-javadoc-plugin</artifactId>
                     <configuration>
                         <doclint>none</doclint>
-                        <failOnError>false</failOnError>
+                        <failOnError>true</failOnError>
                     </configuration>
                     <executions>
                         <execution>
@@ -668,20 +765,147 @@
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-jar-plugin</artifactId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <proc>full</proc>
+                        <parameters>true</parameters>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-configuration-processor</artifactId>
+                                <version>${spring-boot.version}</version>
+                            </path>
+                            <path>
+                                <groupId>io.github.linpeilie</groupId>
+                                <artifactId>mapstruct-plus-processor</artifactId>
+                                <version>${mapstruct-plus.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok-mapstruct-binding</artifactId>
+                                <version>${lombok-mapstruct-binding.version}</version>
+                            </path>
+                            <path>
+                                <groupId>io.github.openfeign.querydsl</groupId>
+                                <artifactId>querydsl-apt</artifactId>
+                                <version>${openfeign-querydsl.version}</version>
+                                <classifier>jpa</classifier>
+                            </path>
+                            <path>
+                                <groupId>io.github.openfeign.querydsl</groupId>
+                                <artifactId>querydsl-apt</artifactId>
+                                <classifier>general</classifier>
+                                <version>${openfeign-querydsl.version}</version>
+                            </path>
+                            <path>
+                                <groupId>io.github.openfeign.querydsl</groupId>
+                                <artifactId>querydsl-mongodb</artifactId>
+                                <version>${openfeign-querydsl.version}</version>
+                            </path>
+                            <path>
+                                <groupId>jakarta.persistence</groupId>
+                                <artifactId>jakarta.persistence-api</artifactId>
+                                <version>${jakarta-persistence.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                        <compilerArgs>
+                            <arg>-Amapstruct.plus.nullValuePropertyMappingStrategy=IGNORE</arg>
+                            <arg>-Amapstruct.plus.nullValueCheckStrategy=ALWAYS</arg>
+                        </compilerArgs>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.jetbrains.kotlin</groupId>
+                    <artifactId>kotlin-maven-plugin</artifactId>
+                    <configuration>
+                        <useDaemon>false</useDaemon>
+                        <jdkHome>${java.home}</jdkHome>
+                        <jvmTarget>${java.version}</jvmTarget>
+                        <includeCompileClasspath>false</includeCompileClasspath>
+                        <args>
+                            <arg>-Xjsr305=strict</arg>
+                            <arg>-java-parameters</arg>
+                        </args>
+                        <compilerPlugins>
+                            <plugin>spring</plugin>
+                            <plugin>jpa</plugin>
+                            <plugin>all-open</plugin>
+                            <plugin>no-arg</plugin>
+                        </compilerPlugins>
+                        <pluginOptions>
+                            <option>all-open:annotation=jakarta.persistence.Entity</option>
+                            <option>all-open:annotation=jakarta.persistence.Embeddable</option>
+                            <option>all-open:annotation=jakarta.persistence.MappedSuperclass</option>
+                        </pluginOptions>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-configuration-processor</artifactId>
+                                <version>${spring-boot.version}</version>
+                            </path>
+                            <path>
+                                <groupId>io.github.linpeilie</groupId>
+                                <artifactId>mapstruct-plus-processor</artifactId>
+                                <version>${mapstruct-plus.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok-mapstruct-binding</artifactId>
+                                <version>${lombok-mapstruct-binding.version}</version>
+                            </path>
+                            <path>
+                                <groupId>io.github.openfeign.querydsl</groupId>
+                                <artifactId>querydsl-apt</artifactId>
+                                <version>${openfeign-querydsl.version}</version>
+                                <classifier>jpa</classifier>
+                            </path>
+                            <path>
+                                <groupId>io.github.openfeign.querydsl</groupId>
+                                <artifactId>querydsl-apt</artifactId>
+                                <classifier>general</classifier>
+                                <version>${openfeign-querydsl.version}</version>
+                            </path>
+                            <path>
+                                <groupId>io.github.openfeign.querydsl</groupId>
+                                <artifactId>querydsl-mongodb</artifactId>
+                                <version>${openfeign-querydsl.version}</version>
+                            </path>
+                            <path>
+                                <groupId>jakarta.persistence</groupId>
+                                <artifactId>jakarta.persistence-api</artifactId>
+                                <version>${jakarta-persistence.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                        <annotationProcessorArgs>
+                            <processorArg>mapstruct.plus.nullValuePropertyMappingStrategy=IGNORE</processorArg>
+                            <processorArg>mapstruct.plus.nullValueCheckStrategy=ALWAYS</processorArg>
+                        </annotationProcessorArgs>
+                    </configuration>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.jetbrains.kotlin</groupId>
+                            <artifactId>kotlin-maven-allopen</artifactId>
+                            <version>${kotlin.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.jetbrains.kotlin</groupId>
+                            <artifactId>kotlin-maven-noarg</artifactId>
+                            <version>${kotlin.version}</version>
+                        </dependency>
+                    </dependencies>
                     <executions>
-                        <execution>
-                            <id>empty-javadoc-jar</id>
-                            <phase>package</phase>
-                            <goals>
-                                <goal>jar</goal>
-                            </goals>
-                            <configuration>
-                                <classifier>javadoc</classifier>
-                                <classesDirectory>${project.build.directory}/apidocs</classesDirectory>
-                                <skipIfEmpty>false</skipIfEmpty>
-                            </configuration>
-                        </execution>
+                        <execution><id>compile</id><phase>none</phase></execution>
+                        <execution><id>test-compile</id><phase>none</phase></execution>
                     </executions>
                 </plugin>
             </plugins>
@@ -694,41 +918,21 @@
                 <extensions>true</extensions>
                 <configuration>
                     <publishingServerId>common-lib</publishingServerId>
-                    <autoPublish>false</autoPublish>
+                    <autoPublish>${central.autoPublish}</autoPublish>
                 </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>attach-sources</id>
-                        <goals>
-                            <goal>jar-no-fork</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
-                <configuration>
-                    <doclint>none</doclint>
-                    <failOnError>false</failOnError>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>attach-javadocs</id>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-gpg-plugin</artifactId>
-                <version>3.2.7</version>
+                <version>3.2.8</version>
                 <configuration>
                     <skip>${gpg.skip}</skip>
                 </configuration>
@@ -736,121 +940,12 @@
                     <execution>
                         <id>sign-artifacts</id>
                         <phase>verify</phase>
-                        <goals>
-                            <goal>sign</goal>
-                        </goals>
+                        <goals><goal>sign</goal></goals>
                         <configuration>
                             <gpgArguments>
                                 <arg>--pinentry-mode</arg>
                                 <arg>loopback</arg>
                             </gpgArguments>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.jetbrains.kotlin</groupId>
-                <artifactId>kotlin-maven-plugin</artifactId>
-                <configuration>
-                    <useDaemon>false</useDaemon>
-                    <jdkHome>${java.home}</jdkHome>
-                    <jvmTarget>${java.version}</jvmTarget>
-                    <args>
-                        <arg>-Xjsr305=strict</arg>
-                        <arg>-java-parameters</arg>
-                    </args>
-                    <compilerPlugins>
-                        <plugin>spring</plugin>
-                        <plugin>jpa</plugin>
-                        <plugin>all-open</plugin>
-                        <plugin>no-arg</plugin>
-                    </compilerPlugins>
-                    <pluginOptions>
-                        <option>all-open:annotation=jakarta.persistence.Entity</option>
-                        <option>all-open:annotation=jakarta.persistence.Embeddable</option>
-                        <option>all-open:annotation=jakarta.persistence.MappedSuperclass</option>
-                    </pluginOptions>
-                </configuration>
-                <dependencies>
-                    <dependency>
-                        <groupId>org.jetbrains.kotlin</groupId>
-                        <artifactId>kotlin-maven-allopen</artifactId>
-                        <version>${kotlin.version}</version>
-                    </dependency>
-                    <dependency>
-                        <groupId>org.jetbrains.kotlin</groupId>
-                        <artifactId>kotlin-maven-noarg</artifactId>
-                        <version>${kotlin.version}</version>
-                    </dependency>
-                </dependencies>
-                <executions>
-                    <execution>
-                        <id>kapt</id>
-                        <goals>
-                            <goal>kapt</goal>
-                        </goals>
-                        <configuration>
-                            <jdkHome>${java.home}</jdkHome>
-                            <jvmTarget>${java.version}</jvmTarget>
-                            <sourceDirs>
-                                <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
-                                <testSourceDirectory>${project.basedir}/src/test/kotlin</testSourceDirectory>
-                            </sourceDirs>
-                            <annotationProcessorPaths>
-                                <path>
-                                    <groupId>org.springframework.boot</groupId>
-                                    <artifactId>spring-boot-configuration-processor</artifactId>
-                                    <version>${spring-boot.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>io.github.linpeilie</groupId>
-                                    <artifactId>mapstruct-plus-processor</artifactId>
-                                    <version>${mapstruct-plus.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>org.projectlombok</groupId>
-                                    <artifactId>lombok-mapstruct-binding</artifactId>
-                                    <version>${lombok-mapstruct-binding.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>io.github.openfeign.querydsl</groupId>
-                                    <artifactId>querydsl-apt</artifactId>
-                                    <version>${openfeign-querydsl.version}</version>
-                                    <classifier>jpa</classifier>
-                                </path>
-                                <path>
-                                    <groupId>io.github.openfeign.querydsl</groupId>
-                                    <artifactId>querydsl-apt</artifactId>
-                                    <classifier>general</classifier>
-                                    <version>${openfeign-querydsl.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>io.github.openfeign.querydsl</groupId>
-                                    <artifactId>querydsl-mongodb</artifactId>
-                                    <version>${openfeign-querydsl.version}</version>
-                                </path>
-                                <path>
-                                    <groupId>jakarta.persistence</groupId>
-                                    <artifactId>jakarta.persistence-api</artifactId>
-                                    <version>${jakarta.persistence.version}</version>
-                                </path>
-                            </annotationProcessorPaths>
-                            <annotationProcessorArgs>
-                                <processorArg>mapstruct.plus.nullValuePropertyMappingStrategy=IGNORE</processorArg>
-                                <processorArg>mapstruct.plus.nullValueCheckStrategy=ALWAYS</processorArg>
-                            </annotationProcessorArgs>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>compile</id>
-                        <goals>
-                            <goal>compile</goal>
-                        </goals>
-                        <configuration>
-                            <sourceDirs>
-                                <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
-                                <sourceDir>${project.basedir}/src/main/java</sourceDir>
-                            </sourceDirs>
                         </configuration>
                     </execution>
                 </executions>

@@ -4,22 +4,17 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.BeanNameGenerator;
 import org.springframework.core.annotation.MergedAnnotations;
+import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.type.AnnotationMetadata;
 import org.springframework.core.type.MethodMetadata;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
-import org.springframework.data.jpa.repository.query.QueryEnhancerSelector;
-import org.springframework.data.jpa.repository.support.JpaRepositoryFactoryBean;
 import org.springframework.data.repository.config.AnnotationRepositoryConfigurationSource;
-import org.springframework.data.repository.config.BootstrapMode;
-import org.springframework.data.repository.config.DefaultRepositoryBaseClass;
-import org.springframework.data.repository.query.QueryLookupStrategy;
 
 import org.springframework.util.MultiValueMap;
 
-import java.util.Collections;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -68,25 +63,12 @@ class SimpleRepositoryConfigurationSource extends AnnotationRepositoryConfigurat
                                                     String transactionManagerRef,
                                                     boolean considerNestedRepositories) {
 
-        Map<String, Object> attrs = new HashMap<>();
-        attrs.put("value",                           new String[0]);
+        Map<String, Object> attrs = MergedAnnotation.of(EnableJpaRepositories.class)
+                .asAnnotationAttributes(MergedAnnotation.Adapt.ANNOTATION_TO_MAP);
         attrs.put("basePackages",                    packages);
-        attrs.put("basePackageClasses",              new Class<?>[0]);
-        attrs.put("includeFilters",                  new org.springframework.core.annotation.AnnotationAttributes[0]);
-        attrs.put("excludeFilters",                  new org.springframework.core.annotation.AnnotationAttributes[0]);
-        attrs.put("repositoryImplementationPostfix", "Impl");
-        attrs.put("namedQueriesLocation",            "");
-        attrs.put("queryLookupStrategy",             QueryLookupStrategy.Key.CREATE_IF_NOT_FOUND);
-        attrs.put("repositoryFactoryBeanClass",      JpaRepositoryFactoryBean.class);
-        attrs.put("repositoryBaseClass",             DefaultRepositoryBaseClass.class);
         attrs.put("entityManagerFactoryRef",         entityManagerFactoryRef);
         attrs.put("transactionManagerRef",           transactionManagerRef);
         attrs.put("considerNestedRepositories",      considerNestedRepositories);
-        attrs.put("enableDefaultTransactions",       true);
-        attrs.put("bootstrapMode",                   BootstrapMode.DEFAULT);
-        attrs.put("escapeCharacter",                 '\\');
-        attrs.put("nameGenerator",                   BeanNameGenerator.class);
-        attrs.put("queryEnhancerSelector",           QueryEnhancerSelector.DefaultQueryEnhancerSelector.class);
 
         return new SyntheticEnableJpaRepositoriesMetadata(attrs);
     }
@@ -116,7 +98,11 @@ class SimpleRepositoryConfigurationSource extends AnnotationRepositoryConfigurat
             @Override
             public Map<String, Object> getAnnotationAttributes(@NonNull String annotationName, boolean classValuesAsString) {
 
-                return getAnnotationAttributes(annotationName);
+                if (!ANNOTATION_NAME.equals(annotationName)) return null;
+                return getAnnotations().get(EnableJpaRepositories.class).asAnnotationAttributes(
+                        classValuesAsString ? new MergedAnnotation.Adapt[]{MergedAnnotation.Adapt.CLASS_TO_STRING,
+                                MergedAnnotation.Adapt.ANNOTATION_TO_MAP}
+                                : new MergedAnnotation.Adapt[]{MergedAnnotation.Adapt.ANNOTATION_TO_MAP});
             }
 
             @Override
@@ -212,7 +198,7 @@ class SimpleRepositoryConfigurationSource extends AnnotationRepositoryConfigurat
             @Override
             public @NonNull MergedAnnotations getAnnotations() {
 
-                return MergedAnnotations.of(Collections.emptyList());
+                return MergedAnnotations.of(List.of(MergedAnnotation.of(EnableJpaRepositories.class, attrs)));
             }
 
             @Override

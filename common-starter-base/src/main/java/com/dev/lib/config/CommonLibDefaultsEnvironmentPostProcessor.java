@@ -30,6 +30,8 @@ public class CommonLibDefaultsEnvironmentPostProcessor implements EnvironmentPos
     private static final String SOURCE_PREFIX = "common-lib-auto-config:";
 
     private static final Set<String> SUPPORTED_CONFIG_FILES = Set.of(
+            "application-starter-base.yaml",
+            "application-grpc.yaml",
             "application-lib.yml",
             "application-lib.yaml",
             "application-data.yml",

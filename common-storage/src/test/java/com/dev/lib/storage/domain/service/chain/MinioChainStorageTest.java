@@ -6,7 +6,7 @@ import com.dev.lib.storage.data.SysFileObjectRepository;
 import com.dev.lib.storage.domain.model.StorageType;
 import com.dev.lib.storage.domain.model.PresignedUpload;
 import io.minio.*;
-import io.minio.http.Method;
+import io.minio.Http.Method;
 import okhttp3.Headers;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

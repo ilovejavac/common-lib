@@ -39,6 +39,17 @@ build/
 .claude/
 .codex/
 
+### Local IDE / assistant metadata ###
+.openidea/
+
 ### Logs ###
 log/
 *.log
+
+docs
+docker
+!docs/
+docs/*
+!docs/releases/
+docs/releases/*
+!docs/releases/1.8.5.md

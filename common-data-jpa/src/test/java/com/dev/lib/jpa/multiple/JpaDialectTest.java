@@ -24,9 +24,9 @@ class JpaDialectTest {
         assertThat(JpaDialect.OPENGAUSS.resolveDatabasePlatform("", null))
                 .isEqualTo("org.hibernate.community.dialect.GaussDBDialect");
         assertThat(JpaDialect.DM.resolveDatabasePlatform("", null))
-                .isEqualTo("org.hibernate.dialect.DmDialect");
+                .isEqualTo("com.dev.lib.jpa.dialect.DmDialect");
         assertThat(JpaDialect.KINGBASE.resolveDatabasePlatform("", null))
-                .isEqualTo("org.hibernate.dialect.Kingbase8Dialect");
+                .isEqualTo("com.dev.lib.jpa.dialect.KingbaseDialect");
         assertThat(JpaDialect.HDB.resolveDatabasePlatform("", null))
                 .isEqualTo("org.hibernate.dialect.HANADialect");
     }

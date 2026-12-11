@@ -120,6 +120,25 @@ class JwtTokenServiceTest {
 		assertThat(claims.getExpiration().getTime() - claims.getIssuedAt().getTime()).isEqualTo(FIFTEEN_DAYS_MS);
 	}
 
+	@Test
+	void shouldRejectExpiredAccessToken() throws Exception {
+		JwtTokenService service = tokenService(-60_000L, 120_000L);
+		String token = service.generateToken(UserDetails.builder().id(7L).build()).key();
+		assertThatThrownBy(() -> service.parseToken(token))
+				.isInstanceOf(TokenException.class).hasMessage("token已过期");
+	}
+
+	@Test
+	void shouldRejectInvalidSignatureAndMalformedTokens() throws Exception {
+		JwtTokenService service = tokenService(60_000L, 120_000L);
+		String forged = Jwts.builder().subject("7")
+				.signWith(Jwts.SIG.HS256.key().build()).compact();
+		for (String token : new String[]{forged, "not-a-jwt", "a.b.c", "", null}) {
+			assertThatThrownBy(() -> service.parseToken(token))
+					.isInstanceOf(TokenException.class).hasMessage("token无效");
+		}
+	}
+
 	private JwtTokenService tokenService(long expiration, long refreshExpiration) throws Exception {
 
 		JwtSecurityProperties properties = new JwtSecurityProperties();

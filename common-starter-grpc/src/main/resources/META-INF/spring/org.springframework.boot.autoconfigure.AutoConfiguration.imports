@@ -1,0 +1,3 @@
+com.dev.lib.grpc.GrpcExecutionAutoConfiguration
+com.dev.lib.grpc.GrpcNacosRegistrationAutoConfiguration
+com.dev.lib.grpc.GrpcPersistenceEncryptionAutoConfiguration

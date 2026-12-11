@@ -1,9 +1,4 @@
 spring:
-  threads:
-    virtual:
-      enabled: true
-  lifecycle:
-    timeout-per-shutdown-phase: 30s
   mvc:
     static-path-pattern: /static/**
   servlet:
@@ -63,11 +58,6 @@ server:
       - application/xml
     min-response-size: 2048
 
-logging:
-  config: classpath:logback-spring.xml
-  level:
-    root: INFO
-
 management:
   endpoints:
     web:
@@ -81,9 +71,6 @@ management:
       show-components: never
       probes:
         enabled: true
-  metrics:
-    tags:
-      application: ${spring.application.name:application}
 
 app:
   cors:

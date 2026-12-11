@@ -6,7 +6,7 @@
     <parent>
         <groupId>io.github.ilovejavac</groupId>
         <artifactId>common-lib</artifactId>
-        <version>1.8.4</version>
+        <version>1.8.5</version>
     </parent>
 
     <artifactId>common-starter</artifactId>
@@ -18,10 +18,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-actuator</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -29,16 +25,12 @@
         </dependency>
 
         <dependency>
-            <groupId>net.logstash.logback</groupId>
-            <artifactId>logstash-logback-encoder</artifactId>
-        </dependency>
-        <dependency>
             <groupId>io.github.ilovejavac</groupId>
             <artifactId>common-excel</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.ilovejavac</groupId>
-            <artifactId>common-core</artifactId>
+            <artifactId>common-starter-base</artifactId>
         </dependency>
     </dependencies>
 </project>
